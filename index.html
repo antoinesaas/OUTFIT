@@ -123,6 +123,7 @@ h2 small{font-size:14px;letter-spacing:0;font-weight:400;color:var(--mut)}
 .shed{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:16px}
 .shed .ph{background:#fff;border-radius:12px;aspect-ratio:3/4;overflow:hidden}.shed .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .crop{width:100%;max-width:360px;margin:0 auto;border-radius:14px;overflow:hidden;background:#fff;border:1.5px solid var(--line)}
+.crop.chk{background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px}
 .crop canvas{display:block;touch-action:none;cursor:grab}
 .load{text-align:center;padding:30px 0}.load .star{width:56px;height:56px;animation:spin 1.6s linear infinite;margin:0 auto 10px;display:block}
 button.tile.add{width:100%;display:block;background:transparent}
@@ -213,6 +214,7 @@ const COLORS=[['Noir','#151515','noir'],['Blanc','#f6f6f4','blanc'],['Gris','#a3
 const NEUTRAL=new Set(['noir','blanc','gris','beige','denim','marine','metal']);
 const DARK=new Set(['noir','denim','marine','bleu','vert','marron']);
 const C=n=>COLORS.find(x=>x[0]===n)||COLORS[0];
+const VER='v9 · 11 déc. 18h45';
 const STARP='<path d="M50 0 C53 34 56 44 100 50 C56 56 53 66 50 100 C47 66 44 56 0 50 C44 44 47 34 50 0 Z" fill="currentColor"/>';
 const STAR=`<svg class="star" viewBox="0 0 100 100" aria-hidden="true">${STARP}</svg>`;
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -387,7 +389,8 @@ function vShop(){
   const card=s=>`<div class="box sh">${s.url?`<a class="ph" href="${esc(s.url)}" target="_blank" rel="noopener">`:'<div class="ph">'}${URLS[s.id]?`<img src="${URLS[s.id]}" alt="${esc(s.name)}" loading="lazy">`:`<span class="noph">${esc(s.brand||'Pas de photo')}</span>`}${s.url?'</a>':'</div>'}<div><h3>${esc(s.name||'Sans nom')}</h3><div class="pills">${s.price?`<span class="pill">${esc(s.price)}</span>`:''}${s.brand?`<span class="pill">${esc(s.brand)}</span>`:''}</div>${s.note?`<p>${esc(s.note)}</p>`:''}
     <div class="row">${s.url?`<a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">Voir</a>`:''}${URLS[s.id]?`<button class="btn sm out" data-shcrop="${s.id}">Recadrer</button>`:''}<button class="btn sm out" data-shedit="${s.id}">Modifier</button></div></div></div>`;
   return `<div class="hd"><div><div class="kicker">${L.length?`${L.length} article${L.length>1?'s':''}${tot?' · '+tot.toFixed(tot%1?2:0).replace('.',',')+' €':''}`:'Ta liste'}</div><h1>Shopping</h1></div><button class="ic" data-act="shopadd" aria-label="Ajouter un article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button></div>
-  ${L.length?`<div class="stack">${L.map(card).join('')}</div>`:`<button class="tile add" data-act="shopadd">Ajoute un article en photo ou avec une capture d'écran.</button>`}`;
+  ${L.length?`<div class="stack">${L.map(card).join('')}</div>`:`<button class="tile add" data-act="shopadd">Ajoute un article en photo ou avec une capture d'écran.</button>`}
+  <p class="kicker" style="margin-top:18px;text-align:center">Uniform ${VER}</p>`;
 }
 let P=null,CR=null;
 function shopAdd(){P=null;openSheet(`<h3>Ajouter un article</h3><p>Prends l'article en photo, ou choisis une capture d'écran dans ta galerie. Tu pourras la recadrer.</p>
@@ -427,25 +430,31 @@ function shopClose(){if(P&&P.prev)URL.revokeObjectURL(P.prev);P=null;CR=null;clo
 async function shopDel(){await delImg(P.id);S.shop=S.shop.filter(x=>x.id!==P.id);save();shopClose();render();toast('Retiré')}
 async function shopCrop(){readShop();let raw=P.raw;if(!raw){try{raw=await idb.get(P.id+'_raw')}catch(e){}}
   if(!raw&&URLS[P.id]){try{raw=await (await fetch(URLS[P.id])).blob()}catch(e){}}
-  if(!raw)return;P.raw=raw;const im=await loadImg(raw);
-  openSheet(`<h3>Recadrer</h3><p>Glisse pour déplacer. Pince ou utilise le curseur pour zoomer.</p><div class="crop" id="crop"><canvas id="crc"></canvas></div>
+  if(!raw){toast('Pas de photo à recadrer');return}P.raw=raw;
+  await openCrop(raw,{ratio:4/3,bg:'#fff',done:b=>{P.blob=b;shopEd()},cancel:async()=>{if(P._new&&!P.blob)await cropAuto();shopEd()}})}
+async function itemCrop(){readEd();let src=D.blob;if(!src&&D.url){try{src=await (await fetch(D.url)).blob()}catch(e){}}
+  if(!src){toast('Pas de photo à recadrer');return}const wasCut=D.alpha||(D.auto&&!D.cutFail)||!!D.it.cut;
+  await openCrop(src,{ratio:1,bg:null,done:b=>{freeUrl();D.raw=D.blob=b;D.url=URL.createObjectURL(b);D.fresh=true;D.auto=false;D.alpha=wasCut;editor()},cancel:()=>editor()})}
+async function openCrop(blob,o){const im=await loadImg(blob);
+  openSheet(`<h3>Recadrer</h3><p>Glisse pour déplacer. Pince ou utilise le curseur pour zoomer.</p><div class="crop${o.bg?'':' chk'}" id="crop"><canvas id="crc"></canvas></div>
   <div class="f" style="margin-top:12px"><input type="range" id="crz" min="0.5" max="4" step="0.01" value="1" aria-label="Zoom"></div>
   <div class="row"><button class="btn" data-act="cropok">Valider</button><button class="btn out" data-act="cropno">Annuler</button></div>`);
-  const box=$('#crop'),cv=$('#crc'),W=box.clientWidth,H=Math.round(W*4/3),dpr=Math.min(3,devicePixelRatio||1);
+  const box=$('#crop'),cv=$('#crc'),W=box.clientWidth,H=Math.round(W*o.ratio),dpr=Math.min(3,devicePixelRatio||1);
   cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
-  CR={im,W,H,dpr,cv,z:1,x:0,y:0,base:Math.max(W/im.width,H/im.height)};
+  CR={im,W,H,dpr,cv,z:1,x:0,y:0,base:Math.max(W/im.width,H/im.height),...o};
   const pts=new Map();let last=null;
   const dist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
   cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});last=pts.size===2?{d:dist(),z:CR.z}:null});
-  cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const o=pts.get(e.pointerId);const n={x:e.clientX,y:e.clientY};pts.set(e.pointerId,n);
+  cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!CR)return;const o=pts.get(e.pointerId);const n={x:e.clientX,y:e.clientY};pts.set(e.pointerId,n);
     if(pts.size===2&&last){CR.z=Math.min(4,Math.max(.5,last.z*dist()/last.d));$('#crz').value=CR.z}else if(pts.size===1){CR.x+=n.x-o.x;CR.y+=n.y-o.y}cropDraw()});
-  const up=e=>{pts.delete(e.pointerId);last=pts.size===2?{d:dist(),z:CR.z}:null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  const up=e=>{pts.delete(e.pointerId);last=pts.size===2?{d:dist(),z:CR&&CR.z}:null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   $('#crz').addEventListener('input',e=>{CR.z=+e.target.value;cropDraw()});cropDraw()}
 function cropPaint(x,k){const c=CR,iw=c.im.width*c.base*c.z,ih=c.im.height*c.base*c.z;
   const lx=Math.abs(iw-c.W)/2,ly=Math.abs(ih-c.H)/2;c.x=Math.max(-lx,Math.min(lx,c.x));c.y=Math.max(-ly,Math.min(ly,c.y));
-  x.fillStyle='#fff';x.fillRect(0,0,c.W*k,c.H*k);x.drawImage(c.im,(c.W/2+c.x-iw/2)*k,(c.H/2+c.y-ih/2)*k,iw*k,ih*k)}
-function cropDraw(){const x=CR.cv.getContext('2d');cropPaint(x,CR.dpr)}
-async function cropOk(){const c=document.createElement('canvas');c.width=900;c.height=1200;cropPaint(c.getContext('2d'),900/CR.W);P.blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));CR=null;shopEd()}
+  x.clearRect(0,0,c.W*k,c.H*k);if(c.bg){x.fillStyle=c.bg;x.fillRect(0,0,c.W*k,c.H*k)}x.drawImage(c.im,(c.W/2+c.x-iw/2)*k,(c.H/2+c.y-ih/2)*k,iw*k,ih*k)}
+function cropDraw(){if(CR)cropPaint(CR.cv.getContext('2d'),CR.dpr)}
+async function cropOk(){const c=document.createElement('canvas'),ow=CR.bg?900:1000;c.width=ow;c.height=Math.round(ow*CR.ratio);cropPaint(c.getContext('2d'),ow/CR.W);
+  const b=await new Promise(r=>c.toBlob(r,CR.bg?'image/jpeg':'image/png',.88));const done=CR.done;CR=null;done(b)}
 async function cropOkAuto(){await cropAuto()}
 async function shopPhoto(){readShop();const [f]=await pickFile(false);if(!f)return;P.raw=f;P.msg='';await shopCrop()}
 /* ---------- mood ---------- */
@@ -496,7 +505,7 @@ function editor(){
   <div class="prev">${D.url?`<img src="${D.url}" alt="">`:'<div class="busy">Pas de photo</div>'}</div>
   ${showCut?`<div class="f"><div class="pick"><button data-auto="0" class="${!D.auto?'on':''}">Photo entière</button><button data-auto="1" class="${D.auto?'on':''}">Essayer le détourage auto</button></div>
   ${D.auto?`<label for="e-tol">Précision${D.cutFail?' · pas de fond uni trouvé':''}</label><input id="e-tol" type="range" min="8" max="90" step="2" value="${D.tol}">`:'<label>Pour un rendu parfait, utilise plutôt « Coller » avec le détourage de l\'iPhone.</label>'}</div>`:''}
-  <div class="row" style="margin:0 0 16px"><button class="btn out sm" data-act="repaste">Coller une autre image</button><button class="btn out sm" data-act="rephoto">${CAM} Autre photo</button></div>
+  <div class="row" style="margin:0 0 16px">${D.url?'<button class="btn sm" data-act="itemcrop">Recadrer</button>':''}<button class="btn out sm" data-act="repaste">Coller une autre image</button><button class="btn out sm" data-act="rephoto">${CAM} Autre photo</button></div>
   <div class="f"><label>Catégorie</label><div class="pick">${CATS.map(([k,l])=>`<button data-cat="${k}" class="${it.cat===k?'on':''}">${l}</button>`).join('')}</div></div>
   <div class="two"><div class="f"><label for="e-name">Nom</label><input type="text" id="e-name" value="${esc(it.name)}" placeholder="Jean brut"></div>
   <div class="f"><label for="e-brand">Marque</label><input type="text" id="e-brand" value="${esc(it.brand)}" placeholder="Uniqlo"></div></div>
@@ -552,6 +561,7 @@ async function saveScan(){readReview();let n=0;
 
 function settings(){openSheet(`<h3>Réglages</h3>
   <p style="margin-top:0">Tout reste sur ton téléphone. Fais une sauvegarde de temps en temps (Fichiers ou iCloud).</p>
+  <p class="kicker">Version ${VER}</p>
   <div class="row"><button class="btn" data-act="export">Sauvegarder</button></div>
   <div class="row"><button class="btn out" data-act="import">Restaurer une sauvegarde</button></div>
   <div class="row"><button class="btn red sm" data-act="reset">Tout effacer</button><button class="btn out sm" data-act="close">Fermer</button></div>`)}
@@ -612,7 +622,8 @@ document.addEventListener('click',async e=>{
   else if(a==='shopphoto')shopPhoto();
   else if(a==='crop')shopCrop();
   else if(a==='cropok')cropOk();
-  else if(a==='cropno'){CR=null;if(P&&P._new&&!P.blob)await cropOkAuto();shopEd()}
+  else if(a==='cropno'){const c=CR&&CR.cancel;CR=null;if(c)await c()}
+  else if(a==='itemcrop')itemCrop();
   else if(a==='note'){openSheet(`<h3>Note</h3><div class="f"><textarea id="n-t" placeholder="Ex : plus de gris, moins de logos"></textarea></div><div class="row"><button class="btn" data-act="savenote">Épingler</button></div>`)}
   else if(a==='savenote'){const v=$('#n-t').value.trim();if(v){S.mood.splice(1,0,{id:uid(),type:'txt',text:v});save()}closeSheet();render()}
   else if(a==='settings')settings();
