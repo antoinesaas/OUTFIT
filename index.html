@@ -127,6 +127,7 @@ h2 small{font-size:14px;letter-spacing:0;font-weight:400;color:var(--mut)}
 .spark{position:fixed;width:14px;height:14px;z-index:31;pointer-events:none;color:#0e0e0e}.spark svg{width:100%;height:100%;display:block}
 #tabs button.bump{animation:bump .5s cubic-bezier(.3,1.6,.5,1)}
 @keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(-8deg)}100%{transform:scale(1)}}
+.hdb{display:flex;gap:8px;align-items:center}.hdb .btn.sm{min-height:50px}
 .crop.chk{background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px}
 .crop canvas{display:block;touch-action:none;cursor:grab}
 .load{text-align:center;padding:30px 0}.load .star{width:56px;height:56px;animation:spin 1.6s linear infinite;margin:0 auto 10px;display:block}
@@ -218,7 +219,7 @@ const COLORS=[['Noir','#151515','noir'],['Blanc','#f6f6f4','blanc'],['Gris','#a3
 const NEUTRAL=new Set(['noir','blanc','gris','beige','denim','marine','metal']);
 const DARK=new Set(['noir','denim','marine','bleu','vert','marron']);
 const C=n=>COLORS.find(x=>x[0]===n)||COLORS[0];
-const VER='v12 · 11 déc. 19h25';
+const VER='v13 · 11 déc.';
 const STARP='<path d="M50 0 C53 34 56 44 100 50 C56 56 53 66 50 100 C47 66 44 56 0 50 C44 44 47 34 50 0 Z" fill="currentColor"/>';
 const STAR=`<svg class="star" viewBox="0 0 100 100" aria-hidden="true">${STARP}</svg>`;
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -388,20 +389,21 @@ function vCloset(){
   const groups=[['all','Tout'],['top','T-shirts'],['mid','Pulls'],['outer','Vestes'],['bottom','Bas'],['shoes','Paires'],['acc','Accessoires']];
   const list=S.items.filter(i=>f==='all'||(f==='acc'?accs.includes(i.cat):i.cat===f));
   const total=S.items.reduce((a,i)=>a+(+i.qty||1),0);
-  return `<div class="hd"><div><div class="kicker">${total} pièce${total>1?'s':''}</div><h1>Dressing</h1></div><button class="ic" data-act="settings" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
+  return `<div class="hd"><div><div class="kicker">${total} pièce${total>1?'s':''}</div><h1>Dressing</h1></div><div class="hdb"><button class="ic" data-act="sync" aria-label="Synchro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg></button><button class="ic" data-act="settings" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div></div>
   ${S.items.length?`<div class="chips">${groups.map(([k,l])=>`<button class="pill" style="${f===k?'background:var(--ink);color:#fff':''}" data-f="${k}">${l}</button>`).join('')}</div>
   <div class="grid">${list.map(i=>`<button class="it" data-edit="${i.id}"><div class="ph">${hasPic(i)?img(i):''}${i.qty>1?`<span class="q">×${+i.qty}</span>`:''}</div><b>${esc(i.name)}</b><div class="pills"><span class="pill">${esc(i.brand||CATN[i.cat])}</span></div></button>`).join('')}</div>`
-  :`<div class="empt"><b>Vide pour l'instant.</b><span>Ajoute tes pièces une par une, en photo.</span><button class="btn" data-act="add">${CAM} Ajouter une pièce</button></div>`}`;
+  :`<div class="empt"><b>Vide pour l'instant.</b><span>Ajoute tes pièces une par une, en photo.</span><button class="btn" data-act="add">${CAM} Ajouter une pièce</button></div>`}
+  <div class="row" style="justify-content:center;margin-top:18px"><button class="btn out sm" data-act="sync">Synchro Mac / iPhone</button></div>`;
 }
 
 /* ---------- shopping ---------- */
 function vShop(){
   const L=S.shop,tot=L.reduce((t,s)=>{const n=parseFloat(String(s.price||'').replace(/\s/g,'').replace(/[^\d,.]/g,'').replace(',','.'));return t+(isFinite(n)?n:0)},0);
   const card=s=>`<div class="box sh">${s.url?`<a class="ph" href="${esc(s.url)}" target="_blank" rel="noopener">`:'<div class="ph">'}${URLS[s.id]?`<img src="${URLS[s.id]}" alt="${esc(s.name)}" loading="lazy">`:`<span class="noph">${esc(s.brand||'Pas de photo')}</span>`}${s.url?'</a>':'</div>'}<div><h3>${esc(s.name||'Sans nom')}</h3><div class="pills">${s.price?`<span class="pill">${esc(s.price)}</span>`:''}${s.brand?`<span class="pill">${esc(s.brand)}</span>`:''}</div>${s.note?`<p>${esc(s.note)}</p>`:''}
-    <div class="row">${s.url?`<a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">Voir</a>`:''}${URLS[s.id]?`<button class="btn sm out" data-shcrop="${s.id}">Recadrer</button>`:''}<button class="btn sm out" data-shedit="${s.id}">Modifier</button></div></div></div>`;
+    <div class="row">${s.url?`<a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">Voir</a>`:''}${URLS[s.id]?`<button class="btn sm out" data-shcrop="${s.id}">Recadrer</button>`:''}<button class="btn sm out" data-shbuy="${s.id}">Acheté</button><button class="btn sm out" data-shedit="${s.id}">Modifier</button></div></div></div>`;
   return `<div class="hd"><div><div class="kicker">${L.length?`${L.length} article${L.length>1?'s':''}${tot?' · '+tot.toFixed(tot%1?2:0).replace('.',',')+' €':''}`:'Ta liste'}</div><h1>Shopping</h1></div><button class="ic" data-act="shopadd" aria-label="Ajouter un article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button></div>
   ${L.length?`<div class="stack">${L.map(card).join('')}</div>`:`<button class="tile add" data-act="shopadd">Ajoute un article en photo ou avec une capture d'écran.</button>`}
-  <p class="kicker" style="margin-top:18px;text-align:center">Uniform ${VER}</p>`;
+  <div class="row" style="justify-content:center;margin-top:18px"><button class="btn out sm" data-act="sync">Synchro</button></div><p class="kicker" style="margin-top:8px;text-align:center">Uniform ${VER}</p>`;
 }
 let P=null,CR=null;
 function shopAdd(){P=null;openSheet(`<h3>Ajouter un article</h3><p>Prends l'article en photo, ou choisis une capture d'écran dans ta galerie. Tu pourras la recadrer.</p>
@@ -438,6 +440,10 @@ async function shopSave(){readShop();if(!P.name&&!P.url){toast('Donne-lui un nom
   if(P.blob)await putImg(P.id,P.blob);if(P.raw)try{await idb.set(P.id+'_raw',P.raw)}catch(e){}
   const i=S.shop.findIndex(x=>x.id===P.id);if(i<0)S.shop.unshift(it);else S.shop[i]=it;save();shopClose();render();toast(i<0?'Ajouté à ta liste':'Enregistré')}
 function shopClose(){if(P&&P.prev)URL.revokeObjectURL(P.prev);P=null;CR=null;closeSheet()}
+async function shopBuy(id){const it=S.shop.find(x=>x.id===id);if(!it)return;let b=null;try{b=await idb.get(id)}catch(e){}
+  if(!b){toast('Ajoute d\'abord une photo');return}
+  await startWith(b,null,null);if(!D||!D.it)return;D.it.name=it.name||'';D.it.brand=it.brand||'';D.fromShop=id;editor();
+  const h=document.querySelector('#sheet h3');if(h)h.textContent='Acheté : range-le';}
 async function shopDel(){await delImg(P.id);S.shop=S.shop.filter(x=>x.id!==P.id);save();shopClose();render();toast('Retiré')}
 async function shopCrop(){readShop();let raw=P.raw;if(!raw){try{raw=await idb.get(P.id+'_raw')}catch(e){}}
   if(!raw&&URLS[P.id]){try{raw=await (await fetch(URLS[P.id])).blob()}catch(e){}}
@@ -531,6 +537,7 @@ async function saveItem(){
   readEd();const it=D.it;const isNew=it._new;delete it._new;if(!it.name)it.name=CATN[it.cat];
   if(D.fresh){it.cut=D.alpha||(D.auto&&!D.cutFail);await putImg(it.id,D.blob);it.photo=true}
   if(isNew)S.items.push(it);else S.items=S.items.map(i=>i.id===it.id?it:i);
+  if(D.fromShop){const sid=D.fromShop;S.shop=S.shop.filter(x=>x.id!==sid);await delImg(sid)}
   const fly=flyFrom();save();closeSheet();render();if(fly){fly.src=URLS[it.id]||fly.src;flyTo(fly)}toast(isNew?'Rangé dans le dressing':'Enregistré');
 }
 /* animation : la pièce s'envole vers l'onglet Dressing */
@@ -608,6 +615,10 @@ async function syncReceive(f){openSheet(`<div class="load">${STAR}<h3>Je fusionn
     S.del=del;snapAll();localStorage.setItem(KEY,JSON.stringify(S));closeSheet();render();
     toast(n.add||n.upd||n.del?`Synchro : ${n.add} ajout${n.add>1?'s':''}, ${n.upd} modif${n.upd>1?'s':''}, ${n.del} suppr.`:'Déjà à jour')}
   catch(err){closeSheet();toast('Fichier invalide')}}
+function syncSheet(){openSheet(`<h3>Synchro</h3>
+  <p style="margin-top:0">1. Sur l'appareil à jour, touche <b>Envoyer</b> puis choisis AirDrop ou « Enregistrer dans Fichiers ».<br>2. Sur l'autre, touche <b>Recevoir</b> et choisis ce fichier. Tout se fusionne, la modif la plus récente gagne.</p>
+  <div class="row"><button class="btn" data-act="export">Envoyer</button></div><div class="row"><button class="btn out" data-act="import">Recevoir</button></div>
+  <p class="kicker" style="margin-top:14px">Version ${VER}</p>`)}
 function settings(){openSheet(`<h3>Réglages</h3>
   <h2 style="margin:6px 0 6px;font-size:20px">Synchro Mac et iPhone</h2>
   <p style="margin-top:0">1. Sur l'appareil à jour, touche <b>Envoyer</b> et choisis AirDrop ou Enregistrer dans Fichiers (iCloud Drive).<br>2. Sur l'autre, touche <b>Recevoir</b> et ouvre ce fichier. Les deux se fusionnent : rien n'est écrasé, la modif la plus récente gagne.</p>
@@ -641,6 +652,7 @@ document.addEventListener('click',async e=>{
   if(d.qty){readEd();D.it.qty=Math.max(1,(+D.it.qty||1)+(+d.qty));$('#e-qty').textContent=D.it.qty;return}
   if(d.col){readEd();const k=C(d.col);D.it.colorName=k[0];D.it.tone=k[2];editor();return}
   if(d.shedit){shopEdit(d.shedit);return}
+  if(d.shbuy){await shopBuy(d.shbuy);return}
   if(d.shcrop){shopEdit(d.shcrop);await shopCrop();return}
   if(d.mood){const m=S.mood.find(x=>x.id===d.mood);openSheet(`${m.type==='img'?`<img src="${URLS[m.id]}" alt="" style="width:100%;display:block;border-radius:16px;margin-bottom:14px">`:''}${m.type==='look'?collage(fromIds(m.slots)):''}${m.type==='txt'?`<h3>${esc(m.text)}</h3>`:''}<div class="row"><button class="btn red" data-delmood="${m.id}">Retirer</button><button class="btn out" data-act="close">Fermer</button></div>`);return}
   if(d.delmood){const m=S.mood.find(x=>x.id===d.delmood);if(m&&m.type==='img')await delImg(m.id);S.mood=S.mood.filter(x=>x.id!==d.delmood);save();closeSheet();render();return}
@@ -677,6 +689,7 @@ document.addEventListener('click',async e=>{
   else if(a==='savenote'){const v=$('#n-t').value.trim();if(v){S.mood.splice(1,0,{id:uid(),type:'txt',text:v});save()}closeSheet();render()}
   else if(a==='settings')settings();
   else if(a==='export')syncSend();
+  else if(a==='sync')syncSheet();
   else if(a==='import'){const inp=$('#imp');inp.value='';inp.onchange=()=>{const f=inp.files[0];if(f)syncReceive(f)};inp.click()}
   else if(a==='reset'){openSheet(`<h3>Tout effacer ?</h3><p>Ton dressing, tes photos et ton mood seront effacés de ce téléphone.</p><div class="row"><button class="btn red" data-act="reset2">Oui, effacer</button><button class="btn out" data-act="close">Annuler</button></div>`)}
   else if(a==='reset2'){const ks=await idb.keys();for(const k of ks)await idb.del(k);for(const k of Object.keys(URLS)){URL.revokeObjectURL(URLS[k]);delete URLS[k]}localStorage.removeItem(KEY);localStorage.removeItem('uniform.v2');load();save();closeSheet();go('today')}
