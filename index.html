@@ -218,7 +218,7 @@ const COLORS=[['Noir','#151515','noir'],['Blanc','#f6f6f4','blanc'],['Gris','#a3
 const NEUTRAL=new Set(['noir','blanc','gris','beige','denim','marine','metal']);
 const DARK=new Set(['noir','denim','marine','bleu','vert','marron']);
 const C=n=>COLORS.find(x=>x[0]===n)||COLORS[0];
-const VER='v10 · 11 déc. 18h55';
+const VER='v11 · 11 déc. 19h10';
 const STARP='<path d="M50 0 C53 34 56 44 100 50 C56 56 53 66 50 100 C47 66 44 56 0 50 C44 44 47 34 50 0 Z" fill="currentColor"/>';
 const STAR=`<svg class="star" viewBox="0 0 100 100" aria-hidden="true">${STARP}</svg>`;
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -438,7 +438,7 @@ async function shopCrop(){readShop();let raw=P.raw;if(!raw){try{raw=await idb.ge
   await openCrop(raw,{ratio:4/3,bg:'#fff',done:b=>{P.blob=b;shopEd()},cancel:async()=>{if(P._new&&!P.blob)await cropAuto();shopEd()}})}
 async function itemCrop(){readEd();let src=D.blob;if(!src&&D.url){try{src=await (await fetch(D.url)).blob()}catch(e){}}
   if(!src){toast('Pas de photo à recadrer');return}const wasCut=D.alpha||(D.auto&&!D.cutFail)||!!D.it.cut;
-  await openCrop(src,{ratio:1,bg:wasCut?null:'#fff',done:async b=>{if(wasCut){try{const c=document.createElement('canvas'),im=await loadImg(b);c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);b=(await trim(c))||b}catch(e){}}freeUrl();D.raw=D.blob=b;D.url=URL.createObjectURL(b);D.fresh=true;D.auto=false;D.alpha=wasCut;editor()},cancel:()=>editor()})}
+  await openCrop(src,{ratio:1,bg:wasCut?null:'#fff',done:b=>{freeUrl();D.raw=D.blob=b;D.url=URL.createObjectURL(b);D.fresh=true;D.auto=false;D.alpha=wasCut;editor()},cancel:()=>editor()})}
 async function openCrop(blob,o){const im=await loadImg(blob);
   openSheet(`<h3>Recadrer</h3><p>Glisse pour déplacer. Pince ou utilise le curseur pour zoomer.</p><div class="crop${o.bg?'':' chk'}" id="crop"><canvas id="crc"></canvas></div>
   <div class="f" style="margin-top:12px"><input type="range" id="crz" min="0.2" max="4" step="0.01" value="1" aria-label="Zoom"></div>
