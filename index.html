@@ -387,14 +387,14 @@ function vShop(){
   const card=s=>`<div class="box sh">${s.url?`<a class="ph" href="${esc(s.url)}" target="_blank" rel="noopener">`:'<div class="ph">'}${URLS[s.id]?`<img src="${URLS[s.id]}" alt="${esc(s.name)}" loading="lazy">`:`<span class="noph">${esc(s.brand||'Pas de photo')}</span>`}${s.url?'</a>':'</div>'}<div><h3>${esc(s.name||'Sans nom')}</h3><div class="pills">${s.price?`<span class="pill">${esc(s.price)}</span>`:''}${s.brand?`<span class="pill">${esc(s.brand)}</span>`:''}</div>${s.note?`<p>${esc(s.note)}</p>`:''}
     <div class="row">${s.url?`<a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">Voir</a>`:''}<button class="btn sm out" data-shedit="${s.id}">Modifier</button></div></div></div>`;
   return `<div class="hd"><div><div class="kicker">${L.length?`${L.length} article${L.length>1?'s':''}${tot?' · '+tot.toFixed(tot%1?2:0).replace('.',',')+' €':''}`:'Ta liste'}</div><h1>Shopping</h1></div><button class="ic" data-act="shopadd" aria-label="Ajouter un article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button></div>
-  ${L.length?`<div class="stack">${L.map(card).join('')}</div>`:`<button class="tile add" data-act="shopadd">Colle le lien d'un article pour l'ajouter à ta liste.</button>`}`;
+  ${L.length?`<div class="stack">${L.map(card).join('')}</div>`:`<button class="tile add" data-act="shopadd">Ajoute un article en photo ou avec une capture d'écran.</button>`}`;
 }
 let P=null,CR=null;
-function shopAdd(){P=null;openSheet(`<h3>Ajouter un article</h3><p>Copie le lien de la page produit dans Safari, puis colle-le ici.</p>
+function shopAdd(){P=null;openSheet(`<h3>Ajouter un article</h3><p>Prends l'article en photo, ou choisis une capture d'écran dans ta galerie. Tu pourras la recadrer.</p>
+  <div class="row"><button class="btn" data-act="shopnewphoto">${CAM} Photo ou galerie</button></div>
+  <h2 style="margin:22px 0 8px;font-size:18px">Ou depuis un lien</h2>
   <div class="f"><input type="url" id="s-url" placeholder="https://…" autocomplete="off"></div>
-  <div class="row"><button class="btn" data-act="shopfetch">Ajouter</button></div>
-  <div class="row"><button class="btn out sm" data-act="shoppaste">Coller le lien</button><button class="btn out sm" data-act="shopmanual">Sans lien</button></div>`);
-  if(navigator.clipboard&&navigator.clipboard.readText&&!/iPhone|iPad/.test(navigator.userAgent))navigator.clipboard.readText().then(t=>{t=(t||'').trim();if(/^https?:\/\//.test(t)&&$('#s-url')&&!$('#s-url').value)$('#s-url').value=t}).catch(()=>{})}
+  <div class="row"><button class="btn out sm" data-act="shopfetch">Ajouter le lien</button><button class="btn out sm" data-act="shoppaste">Coller</button></div>`)}
 const firstUrl=t=>((t||'').match(/https?:\/\/\S+/)||[''])[0];
 async function shopFetch(){const url=firstUrl($('#s-url').value);if(!url){toast('Colle un lien');return}
   P={id:uid(),url,name:'',brand:'',price:'',note:'',_new:true,blob:null,raw:null,msg:''};
@@ -446,6 +446,7 @@ function cropPaint(x,k){const c=CR,iw=c.im.width*c.base*c.z,ih=c.im.height*c.bas
   x.fillStyle='#fff';x.fillRect(0,0,c.W*k,c.H*k);x.drawImage(c.im,(c.W/2+c.x-iw/2)*k,(c.H/2+c.y-ih/2)*k,iw*k,ih*k)}
 function cropDraw(){const x=CR.cv.getContext('2d');cropPaint(x,CR.dpr)}
 async function cropOk(){const c=document.createElement('canvas');c.width=900;c.height=1200;cropPaint(c.getContext('2d'),900/CR.W);P.blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));CR=null;shopEd()}
+async function cropOkAuto(){await cropAuto()}
 async function shopPhoto(){readShop();const [f]=await pickFile(false);if(!f)return;P.raw=f;P.msg='';await shopCrop()}
 /* ---------- mood ---------- */
 function vMood(){
@@ -602,6 +603,7 @@ document.addEventListener('click',async e=>{
   else if(a==='shopadd')shopAdd();
   else if(a==='shoppaste'){try{const t=await navigator.clipboard.readText();const u=firstUrl(t);if(u){$('#s-url').value=u;shopFetch()}else toast('Pas de lien copié')}catch(e){toast('Appuie longuement dans le champ, puis Coller')}}
   else if(a==='shopfetch')shopFetch();
+  else if(a==='shopnewphoto'){const [f]=await pickFile(false);if(!f)return;P={id:uid(),url:'',name:'',brand:'',price:'',note:'',_new:true,blob:null,raw:f,msg:''};await shopCrop()}
   else if(a==='shopmanual'){P={id:uid(),url:'',name:'',brand:'',price:'',note:'',_new:true,blob:null,raw:null,msg:''};shopEd()}
   else if(a==='shopsave')shopSave();
   else if(a==='shopclose')shopClose();
@@ -609,7 +611,7 @@ document.addEventListener('click',async e=>{
   else if(a==='shopphoto')shopPhoto();
   else if(a==='crop')shopCrop();
   else if(a==='cropok')cropOk();
-  else if(a==='cropno'){CR=null;shopEd()}
+  else if(a==='cropno'){CR=null;if(P&&P._new&&!P.blob)await cropOkAuto();shopEd()}
   else if(a==='note'){openSheet(`<h3>Note</h3><div class="f"><textarea id="n-t" placeholder="Ex : plus de gris, moins de logos"></textarea></div><div class="row"><button class="btn" data-act="savenote">Épingler</button></div>`)}
   else if(a==='savenote'){const v=$('#n-t').value.trim();if(v){S.mood.splice(1,0,{id:uid(),type:'txt',text:v});save()}closeSheet();render()}
   else if(a==='settings')settings();
