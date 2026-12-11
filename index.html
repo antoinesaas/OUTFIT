@@ -123,6 +123,10 @@ h2 small{font-size:14px;letter-spacing:0;font-weight:400;color:var(--mut)}
 .shed{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:16px}
 .shed .ph{background:#fff;border-radius:12px;aspect-ratio:3/4;overflow:hidden}.shed .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .crop{width:100%;max-width:360px;margin:0 auto;border-radius:14px;overflow:hidden;background:#fff;border:1.5px solid var(--line)}
+.fly{position:fixed;z-index:30;object-fit:contain;pointer-events:none;filter:drop-shadow(0 10px 18px rgba(0,0,0,.25))}
+.spark{position:fixed;width:14px;height:14px;z-index:31;pointer-events:none;color:#0e0e0e}.spark svg{width:100%;height:100%;display:block}
+#tabs button.bump{animation:bump .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(-8deg)}100%{transform:scale(1)}}
 .crop.chk{background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px}
 .crop canvas{display:block;touch-action:none;cursor:grab}
 .load{text-align:center;padding:30px 0}.load .star{width:56px;height:56px;animation:spin 1.6s linear infinite;margin:0 auto 10px;display:block}
@@ -214,7 +218,7 @@ const COLORS=[['Noir','#151515','noir'],['Blanc','#f6f6f4','blanc'],['Gris','#a3
 const NEUTRAL=new Set(['noir','blanc','gris','beige','denim','marine','metal']);
 const DARK=new Set(['noir','denim','marine','bleu','vert','marron']);
 const C=n=>COLORS.find(x=>x[0]===n)||COLORS[0];
-const VER='v9 · 11 déc. 18h45';
+const VER='v10 · 11 déc. 18h55';
 const STARP='<path d="M50 0 C53 34 56 44 100 50 C56 56 53 66 50 100 C47 66 44 56 0 50 C44 44 47 34 50 0 Z" fill="currentColor"/>';
 const STAR=`<svg class="star" viewBox="0 0 100 100" aria-hidden="true">${STARP}</svg>`;
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -434,10 +438,10 @@ async function shopCrop(){readShop();let raw=P.raw;if(!raw){try{raw=await idb.ge
   await openCrop(raw,{ratio:4/3,bg:'#fff',done:b=>{P.blob=b;shopEd()},cancel:async()=>{if(P._new&&!P.blob)await cropAuto();shopEd()}})}
 async function itemCrop(){readEd();let src=D.blob;if(!src&&D.url){try{src=await (await fetch(D.url)).blob()}catch(e){}}
   if(!src){toast('Pas de photo à recadrer');return}const wasCut=D.alpha||(D.auto&&!D.cutFail)||!!D.it.cut;
-  await openCrop(src,{ratio:1,bg:null,done:b=>{freeUrl();D.raw=D.blob=b;D.url=URL.createObjectURL(b);D.fresh=true;D.auto=false;D.alpha=wasCut;editor()},cancel:()=>editor()})}
+  await openCrop(src,{ratio:1,bg:wasCut?null:'#fff',done:async b=>{if(wasCut){try{const c=document.createElement('canvas'),im=await loadImg(b);c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);b=(await trim(c))||b}catch(e){}}freeUrl();D.raw=D.blob=b;D.url=URL.createObjectURL(b);D.fresh=true;D.auto=false;D.alpha=wasCut;editor()},cancel:()=>editor()})}
 async function openCrop(blob,o){const im=await loadImg(blob);
   openSheet(`<h3>Recadrer</h3><p>Glisse pour déplacer. Pince ou utilise le curseur pour zoomer.</p><div class="crop${o.bg?'':' chk'}" id="crop"><canvas id="crc"></canvas></div>
-  <div class="f" style="margin-top:12px"><input type="range" id="crz" min="0.5" max="4" step="0.01" value="1" aria-label="Zoom"></div>
+  <div class="f" style="margin-top:12px"><input type="range" id="crz" min="0.2" max="4" step="0.01" value="1" aria-label="Zoom"></div>
   <div class="row"><button class="btn" data-act="cropok">Valider</button><button class="btn out" data-act="cropno">Annuler</button></div>`);
   const box=$('#crop'),cv=$('#crc'),W=box.clientWidth,H=Math.round(W*o.ratio),dpr=Math.min(3,devicePixelRatio||1);
   cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
@@ -446,7 +450,7 @@ async function openCrop(blob,o){const im=await loadImg(blob);
   const dist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
   cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});last=pts.size===2?{d:dist(),z:CR.z}:null});
   cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!CR)return;const o=pts.get(e.pointerId);const n={x:e.clientX,y:e.clientY};pts.set(e.pointerId,n);
-    if(pts.size===2&&last){CR.z=Math.min(4,Math.max(.5,last.z*dist()/last.d));$('#crz').value=CR.z}else if(pts.size===1){CR.x+=n.x-o.x;CR.y+=n.y-o.y}cropDraw()});
+    if(pts.size===2&&last){CR.z=Math.min(4,Math.max(.2,last.z*dist()/last.d));$('#crz').value=CR.z}else if(pts.size===1){CR.x+=n.x-o.x;CR.y+=n.y-o.y}cropDraw()});
   const up=e=>{pts.delete(e.pointerId);last=pts.size===2?{d:dist(),z:CR&&CR.z}:null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   $('#crz').addEventListener('input',e=>{CR.z=+e.target.value;cropDraw()});cropDraw()}
 function cropPaint(x,k){const c=CR,iw=c.im.width*c.base*c.z,ih=c.im.height*c.base*c.z;
@@ -520,8 +524,19 @@ async function saveItem(){
   readEd();const it=D.it;const isNew=it._new;delete it._new;if(!it.name)it.name=CATN[it.cat];
   if(D.fresh){it.cut=D.alpha||(D.auto&&!D.cutFail);await putImg(it.id,D.blob);it.photo=true}
   if(isNew)S.items.push(it);else S.items=S.items.map(i=>i.id===it.id?it:i);
-  save();closeSheet();render();toast(isNew?'Rangé dans le dressing':'Enregistré');
+  const fly=flyFrom();save();closeSheet();render();if(fly){fly.src=URLS[it.id]||fly.src;flyTo(fly)}toast(isNew?'Rangé dans le dressing':'Enregistré');
 }
+/* animation : la pièce s'envole vers l'onglet Dressing */
+function flyFrom(){const im=document.querySelector('#sheet .prev img');if(!im||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;const r=im.getBoundingClientRect();if(!r.width)return null;return{src:im.src,r}}
+function flyTo(f){if(!f)return;const tab=document.querySelector('#tabs button[data-v="closet"]');if(!tab)return;const t=tab.getBoundingClientRect();
+  const el=document.createElement('img');el.src=f.src;el.className='fly';const w=Math.min(f.r.width,220),h=f.r.height*w/f.r.width;
+  Object.assign(el.style,{left:(f.r.left+(f.r.width-w)/2)+'px',top:(f.r.top+(f.r.height-h)/2)+'px',width:w+'px',height:h+'px'});document.body.appendChild(el);
+  const dx=t.left+t.width/2-(f.r.left+f.r.width/2),dy=t.top+t.height/2-(f.r.top+f.r.height/2);
+  const a=el.animate([{transform:'translate(0,0) scale(1) rotate(0)',opacity:1},{transform:`translate(${dx*.35}px,${dy*.2-70}px) scale(.8) rotate(-8deg)`,opacity:1,offset:.35},{transform:`translate(${dx}px,${dy}px) scale(.08) rotate(14deg)`,opacity:.6}],{duration:720,easing:'cubic-bezier(.5,0,.3,1)'});
+  a.onfinish=()=>{el.remove();tab.classList.remove('bump');void tab.offsetWidth;tab.classList.add('bump');
+    for(let i=0;i<7;i++){const sp=document.createElement('div');sp.className="spark";sp.style.color=i%2?"#fff":"#0e0e0e";sp.innerHTML=`<svg viewBox="0 0 100 100">${STARP}</svg>`;
+      Object.assign(sp.style,{left:(t.left+t.width/2-7)+'px',top:(t.top+t.height/2-7)+'px'});document.body.appendChild(sp);
+      const ang=-Math.PI/2+(i-3)*.42,d=46+Math.random()*22;sp.animate([{transform:'translate(0,0) scale(.3) rotate(0)',opacity:1},{transform:`translate(${Math.cos(ang)*d}px,${Math.sin(ang)*d}px) scale(1) rotate(120deg)`,opacity:0}],{duration:620+Math.random()*200,easing:'cubic-bezier(.2,.8,.2,1)'}).onfinish=()=>sp.remove()}}}
 async function readClipboard(){
   if(!navigator.clipboard||!navigator.clipboard.read)return null;
   try{const items=await navigator.clipboard.read();for(const ci of items){const t=ci.types.find(x=>x.startsWith('image/'));if(t)return await ci.getType(t)}}catch(e){}
