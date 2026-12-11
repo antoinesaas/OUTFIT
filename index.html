@@ -453,9 +453,6 @@ function vMood(){
   <h2 style="margin-top:0">Inspis Pinterest <small>ouvre Pinterest</small></h2>
   <div class="pins">${MOODQ.map(([l,q])=>`<a class="pin" href="${pinUrl(q)}" target="_blank" rel="noopener">${esc(l)}<span>↗</span></a>`).join('')}</div>
   <p class="why">Une image te plaît ? Enregistre-la dans Photos, puis ajoute-la ici avec +.</p>
-  <h2>Ton tableau</h2>
-  ${S.board?`<div class="embed" id="pinboard"><a data-pin-do="embedBoard" data-pin-board-width="900" data-pin-scale-height="420" data-pin-scale-width="100" href="${esc(S.board)}"></a></div><div class="row"><a class="btn out sm" href="${esc(S.board)}" target="_blank" rel="noopener">Ouvrir sur Pinterest</a><button class="btn out sm" data-act="board">Changer</button></div>`
-  :`<button class="tile add" data-act="board">Colle le lien d'un de tes tableaux Pinterest pour l'afficher ici.</button>`}
   <h2>Épingles</h2>
   <div class="board">${S.mood.map(m=>{
     if(m.type==='add')return `<button class="tile add" data-act="moodadd">Ajoute tes images d'inspi depuis ta galerie.</button>`;
@@ -465,8 +462,6 @@ function vMood(){
     return '';}).join('')}</div>
   <div class="row"><button class="btn out sm" data-act="note">Ajouter une note</button></div>`;
 }
-function loadPinterest(){if(!document.getElementById('pinboard')||!navigator.onLine)return;if(window.PinUtils){try{window.PinUtils.build()}catch(e){}return}
-  const s=document.createElement('script');s.async=true;s.src='https://assets.pinterest.com/js/pinit.js';document.body.appendChild(s)}
 
 /* ---------- ajout / édition ---------- */
 let D=null;
@@ -563,7 +558,7 @@ function settings(){openSheet(`<h3>Réglages</h3>
 /* ---------- rendu ---------- */
 const VIEWS=['today','closet','shop','mood'];
 let view=(location.hash||'').slice(1);if(!VIEWS.includes(view))view='today';
-function render(){$('#app').innerHTML=view==='closet'?vCloset():view==='shop'?vShop():view==='mood'?vMood():vToday();document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));if(view==='mood')loadPinterest()}
+function render(){$('#app').innerHTML=view==='closet'?vCloset():view==='shop'?vShop():view==='mood'?vMood():vToday();document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===view))}
 function go(v){view=v;history.replaceState(null,'','#'+v);render();scrollTo(0,0)}
 
 document.addEventListener('click',async e=>{
@@ -617,8 +612,6 @@ document.addEventListener('click',async e=>{
   else if(a==='cropno'){CR=null;shopEd()}
   else if(a==='note'){openSheet(`<h3>Note</h3><div class="f"><textarea id="n-t" placeholder="Ex : plus de gris, moins de logos"></textarea></div><div class="row"><button class="btn" data-act="savenote">Épingler</button></div>`)}
   else if(a==='savenote'){const v=$('#n-t').value.trim();if(v){S.mood.splice(1,0,{id:uid(),type:'txt',text:v});save()}closeSheet();render()}
-  else if(a==='board'){openSheet(`<h3>Ton tableau Pinterest</h3><div class="f"><label for="b-u">Lien du tableau, par exemple https://www.pinterest.com/toncompte/streetwear/</label><input type="url" id="b-u" value="${esc(S.board)}" placeholder="https://www.pinterest.com/…"></div><div class="row"><button class="btn" data-act="saveboard">Afficher</button></div>`)}
-  else if(a==='saveboard'){const v=$('#b-u').value.trim();if(!v||/^https:\/\/([a-z]+\.)?pinterest\.[a-z.]+\//.test(v)){S.board=v;save();closeSheet();render()}else toast('Ce n\'est pas un lien Pinterest')}
   else if(a==='settings')settings();
   else if(a==='export'){const imgs={};const ks=await idb.keys();for(const k of ks){const b=await idb.get(k);if(b)imgs[k]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
     const file=new File([JSON.stringify({v:3,state:S,imgs})],'uniform-'+dkey()+'.json',{type:'application/json'});
