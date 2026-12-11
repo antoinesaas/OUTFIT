@@ -218,7 +218,7 @@ const COLORS=[['Noir','#151515','noir'],['Blanc','#f6f6f4','blanc'],['Gris','#a3
 const NEUTRAL=new Set(['noir','blanc','gris','beige','denim','marine','metal']);
 const DARK=new Set(['noir','denim','marine','bleu','vert','marron']);
 const C=n=>COLORS.find(x=>x[0]===n)||COLORS[0];
-const VER='v11 · 11 déc. 19h10';
+const VER='v12 · 11 déc. 19h25';
 const STARP='<path d="M50 0 C53 34 56 44 100 50 C56 56 53 66 50 100 C47 66 44 56 0 50 C44 44 47 34 50 0 Z" fill="currentColor"/>';
 const STAR=`<svg class="star" viewBox="0 0 100 100" aria-hidden="true">${STARP}</svg>`;
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -234,16 +234,23 @@ function fresh(){return{items:[],plan:{},history:[],mood:[{id:uid(),type:'add'},
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
   if(!S||!Array.isArray(S.items)){S=fresh();
     try{const old=JSON.parse(localStorage.getItem('uniform.v2'));if(old&&old.items){S.items=old.items.filter(i=>i.photo).map(i=>({id:i.id,name:i.name,brand:i.brand,cat:CATN[i.cat]?i.cat:'other',colorName:i.colorName,tone:i.tone,qty:i.qty||1,cut:i.cut,photo:true}));if(old.mood)S.mood=old.mood.filter(m=>m.type!=='look');S.migrated=S.items.length>0}}catch(e){}}
-  S.plan=S.plan||{};S.shop=S.shop||[];delete S.wish;delete S.bought;
+  S.plan=S.plan||{};S.shop=S.shop||[];S.ph=S.ph||{};S.del=S.del||{};delete S.wish;delete S.bought;snapAll();
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Stockage plein')}}
+/* synchro : chaque entrée garde sa date de modif (upd), les suppressions laissent une trace (S.del) */
+const COLS=['items','shop','mood'];let SNAP={};
+const sig=e=>{const {upd,...r}=e;return JSON.stringify(r)};
+function snapAll(){SNAP={};for(const c of COLS)for(const e of S[c]||[])SNAP[c+':'+e.id]=sig(e)}
+function stamp(){const now=Date.now();S.del=S.del||{};const seen=new Set();
+  for(const c of COLS)for(const e of S[c]||[]){const k=c+':'+e.id;seen.add(k);const h=sig(e);if(SNAP[k]!==h){e.upd=now;SNAP[k]=h}}
+  for(const k of Object.keys(SNAP))if(!seen.has(k)){S.del[k.split(':')[1]]=now;delete SNAP[k]}}
+function save(){stamp();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Stockage plein')}}
 const idb=(()=>{let p;const db=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('uniform',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
   const tx=async(m,fn)=>{const d=await db();return new Promise((res,rej)=>{const t=d.transaction('img',m);const r=fn(t.objectStore('img'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})};
   return{get:k=>tx('readonly',s=>s.get(k)),set:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k)),keys:()=>tx('readonly',s=>s.getAllKeys())}})();
 const URLS={};
 async function loadImgs(){try{const ks=await idb.keys();for(const k of ks){if(String(k).endsWith('_raw'))continue;const b=await idb.get(k);if(b)URLS[k]=URL.createObjectURL(b)}}catch(e){}}
-async function putImg(k,blob){await idb.set(k,blob);if(URLS[k])URL.revokeObjectURL(URLS[k]);URLS[k]=URL.createObjectURL(blob)}
-async function delImg(k){try{await idb.del(k);await idb.del(k+'_raw')}catch(e){}if(URLS[k]){URL.revokeObjectURL(URLS[k]);delete URLS[k]}}
+async function putImg(k,blob){await idb.set(k,blob);if(S&&!String(k).endsWith('_raw')){S.ph=S.ph||{};S.ph[k]=Date.now()}if(URLS[k])URL.revokeObjectURL(URLS[k]);URLS[k]=URL.createObjectURL(blob)}
+async function delImg(k){if(S&&S.ph)delete S.ph[k];try{await idb.del(k);await idb.del(k+'_raw')}catch(e){}if(URLS[k]){URL.revokeObjectURL(URLS[k]);delete URLS[k]}}
 
 /* ---------- images ---------- */
 function loadImg(blob){return new Promise((res,rej)=>{const u=URL.createObjectURL(blob);const im=new Image();im.onload=()=>{res(im);setTimeout(()=>URL.revokeObjectURL(u),0)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('image'))};im.src=u})}
@@ -574,11 +581,38 @@ async function saveScan(){readReview();let n=0;
   for(const p of R.pieces){if(!p.on)continue;const it={id:uid(),name:p.name||CATN[p.cat],brand:'',cat:p.cat,colorName:p.colorName,tone:p.tone,qty:1,cut:true,photo:true,scanned:true};await putImg(it.id,p.blob);S.items.push(it);n++}
   save();closeScan();render();toast(n+' pièce'+(n>1?'s':'')+' ajoutée'+(n>1?'s':''))}
 
+const b64=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)});
+async function syncSend(){openSheet(`<div class="load">${STAR}<h3>Je prépare le fichier…</h3><p>Avec toutes tes photos.</p></div>`);
+  try{save();const imgs={};const ks=await idb.keys();for(const k of ks){if(String(k).endsWith('_raw'))continue;const b=await idb.get(k);if(b)imgs[k]=await b64(b)}
+    const stamp=new Date();const name='uniform-'+dkey()+'-'+String(stamp.getHours()).padStart(2,'0')+'h'+String(stamp.getMinutes()).padStart(2,'0')+'.json';
+    const file=new File([JSON.stringify({v:4,kind:'uniform',at:Date.now(),state:S,imgs})],name,{type:'application/json'});closeSheet();
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Uniform'})}catch(err){}}
+    else{const u=URL.createObjectURL(file);const l=document.createElement('a');l.href=u;l.download=file.name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Fichier enregistré')}}
+  catch(e){closeSheet();toast('Pas réussi à créer le fichier')}}
+async function syncReceive(f){openSheet(`<div class="load">${STAR}<h3>Je fusionne…</h3></div>`);
+  try{const j=JSON.parse(await f.text());const R2=j.state;if(!R2||!Array.isArray(R2.items))throw 0;
+    const n={add:0,upd:0,del:0};const del={...(R2.del||{})};for(const [k,t] of Object.entries(S.del||{}))del[k]=Math.max(del[k]||0,t);
+    const rph=R2.ph||{},lph=S.ph||{},imgs=j.imgs||{},getPh=[],dropPh=[];
+    for(const c of COLS){const L=S[c]||[],RL=(R2[c]||[]).filter(e=>!(c==='mood'&&e.type==='add'));const lm=new Map(L.map(e=>[e.id,e])),rm=new Map(RL.map(e=>[e.id,e]));
+      let out=L.map(e=>{const r=rm.get(e.id);if(r&&(r.upd||0)>(e.upd||0)){n.upd++;return r}return e});
+      const fresh=RL.filter(e=>!lm.has(e.id)&&!(c==='mood'&&e.type==='txt'&&L.some(x=>x.type==='txt'&&x.text===e.text)));
+      n.add+=fresh.filter(e=>!(del[e.id]>=(e.upd||0))).length;
+      if(c==='items')out=out.concat(fresh);else if(c==='shop')out=fresh.concat(out);else{const i=out.findIndex(e=>e.type==='add');out.splice(i<0?0:i+1,0,...fresh)}
+      out=out.filter(e=>{if(del[e.id]>=(e.upd||0)&&!(c==='mood'&&e.type==='add')){if(lm.has(e.id))n.del++;dropPh.push(e.id);return false}return true});
+      S[c]=out}
+    const live=new Set(COLS.flatMap(c=>S[c].map(e=>e.id)));
+    for(const [k,du] of Object.entries(imgs)){if(!live.has(k))continue;if(!URLS[k]||(rph[k]||0)>(lph[k]||0)){const b=await (await fetch(du)).blob();await putImg(k,b);S.ph[k]=rph[k]||Date.now()}}
+    for(const k of dropPh)await delImg(k);
+    for(const [d,pl] of Object.entries(R2.plan||{}))if(!S.plan[d])S.plan[d]=pl;
+    const hd=new Set((S.history||[]).map(h=>h.date));S.history=(S.history||[]).concat((R2.history||[]).filter(h=>!hd.has(h.date))).sort((a,b)=>a.date<b.date?-1:1).slice(-60);
+    S.del=del;snapAll();localStorage.setItem(KEY,JSON.stringify(S));closeSheet();render();
+    toast(n.add||n.upd||n.del?`Synchro : ${n.add} ajout${n.add>1?'s':''}, ${n.upd} modif${n.upd>1?'s':''}, ${n.del} suppr.`:'Déjà à jour')}
+  catch(err){closeSheet();toast('Fichier invalide')}}
 function settings(){openSheet(`<h3>Réglages</h3>
-  <p style="margin-top:0">Tout reste sur ton téléphone. Fais une sauvegarde de temps en temps (Fichiers ou iCloud).</p>
-  <p class="kicker">Version ${VER}</p>
-  <div class="row"><button class="btn" data-act="export">Sauvegarder</button></div>
-  <div class="row"><button class="btn out" data-act="import">Restaurer une sauvegarde</button></div>
+  <h2 style="margin:6px 0 6px;font-size:20px">Synchro Mac et iPhone</h2>
+  <p style="margin-top:0">1. Sur l'appareil à jour, touche <b>Envoyer</b> et choisis AirDrop ou Enregistrer dans Fichiers (iCloud Drive).<br>2. Sur l'autre, touche <b>Recevoir</b> et ouvre ce fichier. Les deux se fusionnent : rien n'est écrasé, la modif la plus récente gagne.</p>
+  <div class="row"><button class="btn" data-act="export">Envoyer</button><button class="btn out" data-act="import">Recevoir</button></div>
+  <p class="kicker" style="margin-top:14px">Le fichier sert aussi de sauvegarde. Version ${VER}</p>
   <div class="row"><button class="btn red sm" data-act="reset">Tout effacer</button><button class="btn out sm" data-act="close">Fermer</button></div>`)}
 
 /* ---------- rendu ---------- */
@@ -642,12 +676,8 @@ document.addEventListener('click',async e=>{
   else if(a==='note'){openSheet(`<h3>Note</h3><div class="f"><textarea id="n-t" placeholder="Ex : plus de gris, moins de logos"></textarea></div><div class="row"><button class="btn" data-act="savenote">Épingler</button></div>`)}
   else if(a==='savenote'){const v=$('#n-t').value.trim();if(v){S.mood.splice(1,0,{id:uid(),type:'txt',text:v});save()}closeSheet();render()}
   else if(a==='settings')settings();
-  else if(a==='export'){const imgs={};const ks=await idb.keys();for(const k of ks){const b=await idb.get(k);if(b)imgs[k]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
-    const file=new File([JSON.stringify({v:3,state:S,imgs})],'uniform-'+dkey()+'.json',{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Sauvegarde Uniform'})}catch(err){}}
-    else{const u=URL.createObjectURL(file);const l=document.createElement('a');l.href=u;l.download=file.name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}}
-  else if(a==='import'){const inp=$('#imp');inp.value='';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.state||!Array.isArray(j.state.items))throw 0;
-      for(const [k,du] of Object.entries(j.imgs||{})){const b=await (await fetch(du)).blob();await putImg(k,b)}S=j.state;S.plan=S.plan||{};save();closeSheet();render();toast('Restauré')}catch(err){toast('Fichier invalide')}};inp.click()}
+  else if(a==='export')syncSend();
+  else if(a==='import'){const inp=$('#imp');inp.value='';inp.onchange=()=>{const f=inp.files[0];if(f)syncReceive(f)};inp.click()}
   else if(a==='reset'){openSheet(`<h3>Tout effacer ?</h3><p>Ton dressing, tes photos et ton mood seront effacés de ce téléphone.</p><div class="row"><button class="btn red" data-act="reset2">Oui, effacer</button><button class="btn out" data-act="close">Annuler</button></div>`)}
   else if(a==='reset2'){const ks=await idb.keys();for(const k of ks)await idb.del(k);for(const k of Object.keys(URLS)){URL.revokeObjectURL(URLS[k]);delete URLS[k]}localStorage.removeItem(KEY);localStorage.removeItem('uniform.v2');load();save();closeSheet();go('today')}
 });
