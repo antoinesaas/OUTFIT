@@ -431,7 +431,9 @@ function addSheet(cat){
   openSheet(`<h3>Nouvelle pièce</h3>
   <div class="tip"><b>Le meilleur détourage : celui de ton iPhone</b>Dans Photos, reste appuyé sur ton vêtement jusqu'à ce qu'il se détache, touche « Copier », puis reviens ici et touche « Coller ». Tu peux aussi choisir une image déjà détourée.</div>
   <div class="row"><button class="btn" data-act="paste">Coller l'image détourée</button></div>
-  <div class="row"><button class="btn out" data-act="pickphoto">${CAM} Photo ou galerie</button></div>`);
+  <div class="row"><button class="btn out" data-act="pickphoto">${CAM} Photo ou galerie</button></div>
+  <div class="tip" style="margin-top:14px"><b>Nouveau : scanne une tenue portée</b>Prends-toi en photo en pied, de face, avec un fond simple. L'app découpe le haut, le bas et les chaussures, directement sur ton téléphone. Le rendu est moins net que le détourage iPhone, tu choisis ce que tu gardes.</div>
+  <div class="row"><button class="btn out" data-act="scan">Scanner ma tenue</button></div>`);
   D={pendingCat:cat||null};
 }
 async function startWith(blobOrFile,cat,keep){
@@ -474,6 +476,38 @@ async function readClipboard(){
   try{const items=await navigator.clipboard.read();for(const ci of items){const t=ci.types.find(x=>x.startsWith('image/'));if(t)return await ci.getType(t)}}catch(e){}
   return null;
 }
+/* ---------- scan d'une tenue portée ---------- */
+let R=null;
+async function runScan(){
+  const [f]=await pickFile(false);if(!f)return;
+  openSheet(`<h3>Analyse…</h3><div class="prev"><div class="busy" id="scanmsg">La première fois, l'app télécharge son outil d'analyse (40 Mo environ). Ensuite, ça marche hors ligne.</div></div>`);
+  try{
+    const im=await loadImg(f);const k=Math.min(1,1024/Math.max(im.naturalWidth,im.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    const m=await import('./scan.js');const res=await m.scan(c);
+    const def={top:'top',bottom:'bottom',shoes:'shoes'};
+    R={pieces:[]};
+    for(const r of res){const col=nearest(await avgColor(r.blob));R.pieces.push({slot:r.slot,blob:r.blob,url:URL.createObjectURL(r.blob),cat:def[r.slot],name:'',on:true,colorName:col[0],tone:col[2]})}
+    review();
+  }catch(e){openSheet(`<h3>Pas réussi</h3><p>${esc(e&&e.message&&!/fetch|network|load/i.test(e.message)?e.message:'L\'analyse n\'a pas pu se lancer. Vérifie ta connexion pour le premier usage, puis réessaie.')}</p><div class="row"><button class="btn" data-act="scan">Réessayer</button><button class="btn out" data-act="close">Fermer</button></div>`)}
+}
+function review(){
+  const choices={top:[['top','T-shirt'],['mid','Pull / sweat'],['outer','Veste']],bottom:[['bottom','Bas']],shoes:[['shoes','Chaussures']]};
+  const n=R.pieces.filter(p=>p.on).length;
+  openSheet(`<h3>${R.pieces.length} pièce${R.pieces.length>1?'s':''} trouvée${R.pieces.length>1?'s':''}</h3>
+  <div class="stack">${R.pieces.map((p,i)=>`<div class="box" style="${p.on?'':'opacity:.45'}"><div class="sh" style="grid-template-columns:96px minmax(0,1fr)"><div class="ph" style="background:var(--paper);display:grid;place-items:center;aspect-ratio:1"><img src="${p.url}" alt="" style="max-width:90%;max-height:90%;width:auto;height:auto;object-fit:contain"></div>
+  <div><div class="pick" style="margin-bottom:8px">${choices[p.slot].map(([k,l])=>`<button data-rcat="${i}:${k}" class="${p.cat===k?'on':''}">${l}</button>`).join('')}</div>
+  <div class="f" style="margin:0"><input type="text" data-rname="${i}" value="${esc(p.name)}" placeholder="Nom (ex. jean brut)"></div>
+  <div class="row"><button class="btn sm ${p.on?'out':''}" data-ron="${i}">${p.on?'Ne pas garder':'Garder'}</button></div></div></div></div>`).join('')}</div>
+  <div class="row"><button class="btn" data-act="savescan" ${n?'':'disabled'}>Ajouter ${n} pièce${n>1?'s':''}</button></div>
+  <div class="row"><button class="btn out sm" data-act="closescan">Annuler</button></div>`);
+}
+function readReview(){document.querySelectorAll('[data-rname]').forEach(el=>{R.pieces[+el.dataset.rname].name=el.value.trim()})}
+function closeScan(){if(R)R.pieces.forEach(p=>URL.revokeObjectURL(p.url));R=null;closeSheet()}
+async function saveScan(){readReview();let n=0;
+  for(const p of R.pieces){if(!p.on)continue;const it={id:uid(),name:p.name||CATN[p.cat],brand:'',cat:p.cat,colorName:p.colorName,tone:p.tone,qty:1,cut:true,photo:true,scanned:true};await putImg(it.id,p.blob);S.items.push(it);n++}
+  save();closeScan();render();toast(n+' pièce'+(n>1?'s':'')+' ajoutée'+(n>1?'s':''))}
+
 function settings(){openSheet(`<h3>Réglages</h3>
   <p style="margin-top:0">Tout reste sur ton téléphone. Fais une sauvegarde de temps en temps (Fichiers ou iCloud).</p>
   <div class="row"><button class="btn" data-act="export">Sauvegarder</button></div>
@@ -499,6 +533,8 @@ document.addEventListener('click',async e=>{
   if(d.reroll){const p=S.plan[d.reroll];p.roll=(p.roll||0)+1;p.slots=toIds(outfit(d.reroll+'#'+p.roll));save();justOpened=d.reroll;render();justOpened=null;return}
   if(d.wear){const p=S.plan[d.wear];S.history=S.history.filter(h=>h.date!==d.wear);S.history.push({date:d.wear,ids:Object.values(p.slots)});S.history=S.history.slice(-60);save();render();toast('Validé');return}
   if(d.keep){S.mood.splice(1,0,{id:uid(),type:'look',slots:S.plan[d.keep].slots,date:d.keep});save();toast('Épinglé au mood');return}
+  if(d.rcat){readReview();const [i,k]=d.rcat.split(':');R.pieces[+i].cat=k;review();return}
+  if(d.ron){readReview();const p=R.pieces[+d.ron];p.on=!p.on;review();return}
   if(d.auto){readEd();D.auto=d.auto==='1';await recut();editor();return}
   if(d.cat){readEd();D.it.cat=d.cat;editor();return}
   if(d.qty){readEd();D.it.qty=Math.max(1,(+D.it.qty||1)+(+d.qty));$('#e-qty').textContent=D.it.qty;return}
@@ -518,6 +554,9 @@ document.addEventListener('click',async e=>{
     const keep=a==='rephoto'?(readEd(),D.it):null;const cat=keep?keep.cat:(D&&D.pendingCat);
     const [f]=await pickFile(false);if(!f)return;if(keep){freeUrl()}await startWith(f,cat,keep)}
   else if(a==='saveitem')saveItem();
+  else if(a==='scan')runScan();
+  else if(a==='savescan')saveScan();
+  else if(a==='closescan')closeScan();
   else if(a==='delitem'){await delImg(D.it.id);S.items=S.items.filter(i=>i.id!==D.it.id);save();closeSheet();render();toast('Supprimé')}
   else if(a==='moodadd'){const fs=await pickFile(true);let n=0;for(const f of fs){try{const {blob}=await prep(f,1400);const id=uid();await putImg(id,blob);S.mood.splice(1,0,{id,type:'img'});n++}catch(err){}}if(n){save();render();toast(n+' image'+(n>1?'s':'')+' ajoutée'+(n>1?'s':''))}}
   else if(a==='note'){openSheet(`<h3>Note</h3><div class="f"><textarea id="n-t" placeholder="Ex : plus de gris, moins de logos"></textarea></div><div class="row"><button class="btn" data-act="savenote">Épingler</button></div>`)}
@@ -536,7 +575,7 @@ document.addEventListener('click',async e=>{
 });
 /* coller avec le clavier (PC) */
 document.addEventListener('paste',async e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(!f)return;e.preventDefault();const keep=D&&D.it&&!D.it._new?D.it:null;await startWith(f,D&&(D.pendingCat||(D.it&&D.it.cat)),keep)});
-$('#veil').addEventListener('click',e=>{if(e.target.id==='veil')closeSheet()});
+$('#veil').addEventListener('click',e=>{if(e.target.id==='veil'){if(R)closeScan();else closeSheet()}});
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.includes(v)&&v!==view){view=v;render()}});
 let lastH=new Date().getHours();
 const tick=()=>{const h=new Date().getHours();if(h!==lastH&&view==='today'&&!$('#veil').classList.contains('open')){lastH=h;render()}};
