@@ -1,0 +1,16 @@
+{
+  "name": "Uniform",
+  "short_name": "Uniform",
+  "description": "Ta garde-robe, ta tenue du jour, ton moodboard.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#d6d6d4",
+  "theme_color": "#d6d6d4",
+  "lang": "fr",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
