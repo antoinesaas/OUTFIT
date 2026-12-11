@@ -119,6 +119,13 @@ h2 small{font-size:14px;letter-spacing:0;font-weight:400;color:var(--mut)}
 .sh h3{font-size:19px;line-height:1.05;letter-spacing:-.035em;margin:0 0 6px}
 .sh p{margin:6px 0 0;font-size:14px;color:#3b3b39}
 .sh .row .btn{flex:0 0 auto}
+.noph{text-decoration:none;display:grid;place-items:center;height:100%;font-size:13px;color:var(--mut);text-align:center;padding:8px}
+.shed{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:16px}
+.shed .ph{background:#fff;border-radius:12px;aspect-ratio:3/4;overflow:hidden}.shed .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.crop{width:100%;max-width:360px;margin:0 auto;border-radius:14px;overflow:hidden;background:#fff;border:1.5px solid var(--line)}
+.crop canvas{display:block;touch-action:none;cursor:grab}
+.load{text-align:center;padding:30px 0}.load .star{width:56px;height:56px;animation:spin 1.6s linear infinite;margin:0 auto 10px;display:block}
+button.tile.add{width:100%;display:block;background:transparent}
 .stack{display:grid;gap:10px}
 /* mood */
 .board{columns:2;column-gap:10px}
@@ -211,33 +218,17 @@ const STAR=`<svg class="star" viewBox="0 0 100 100" aria-hidden="true">${STARP}<
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const LOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
-/* Achats suggérés : vrais produits, photos des sites des marques, prix relevés le 11/12/2026 */
-const UQ='https://image.uniqlo.com/UQ/ST3/';
-const SHOP=[
-  {id:'s1',prio:1,name:'Doudoune sans coutures',brand:'Uniqlo',price:'139,90 €',img:UQ+'eu/imagesgoods/489547/item/eugoods_09_489547_3x4.jpg?width=600',url:'https://www.uniqlo.com/fr/fr/products/E489547-000/00?colorDisplayCode=09',why:'La veste qui manque. Noire, chaude, nette : elle va sur tes jeans amples et tes deux paires.'},
-  {id:'s1b',prio:1,name:'Doudoune légère oversize',brand:'Uniqlo',price:'69,90 € en promo',img:UQ+'eu/imagesgoods/486177/item/eugoods_09_486177_3x4.jpg?width=600',url:'https://www.uniqlo.com/fr/fr/products/E486177-000/00?colorDisplayCode=09',why:'Version moins chère et plus légère, coupe oversize très streetwear.'},
-  {id:'s2',prio:1,name:'Porte-cartes compact cuir',brand:'Bellroy',price:'59 €',img:'https://bellroy-product-images.imgix.net//bellroy_dot_com_gallery_image/USD/WCSC-BLK-101/0?auto=format&w=600',url:'https://bellroy.com/products/card-sleeve-wallet?color=black&material=leather',why:'Tu paies avec ton téléphone : CB, identité, permis, salle. Remplace le portefeuille CK.'},
-  {id:'s3',prio:1,name:'T-shirt oversize coton',brand:'Uniqlo',price:'19,90 €',img:UQ+'eu/imagesgoods/465185/item/eugoods_00_465185_3x4.jpg?width=600',url:'https://www.uniqlo.com/fr/fr/products/E465185-000/00?colorDisplayCode=00',why:'Pour remplacer les tees trop petits. Coupe boxy, en blanc, gris et noir.'},
-  {id:'s4',prio:2,name:'Parka BLOCKTECH',brand:'Uniqlo',price:'79,90 €',img:UQ+'eu/imagesgoods/488824/item/eugoods_09_488824_3x4.jpg?width=600',url:'https://www.uniqlo.com/fr/fr/products/E488824-000/00?colorDisplayCode=09',why:'Coupe-vent imperméable pour la mi-saison. Le côté technique qui va avec les XT-6.'},
-  {id:'s5',prio:2,name:'Sweat à capuche oversize',brand:'Uniqlo',price:'39,90 €',img:UQ+'eu/imagesgoods/471808/item/eugoods_09_471808_3x4.jpg?width=600',url:'https://www.uniqlo.com/fr/fr/products/E471808-000/00?colorDisplayCode=09',why:'La base IT boy : sous la doudoune l\'hiver, seul au printemps.'},
-  {id:'s6',prio:2,name:'Mini-sac rond à bandoulière',brand:'Uniqlo',price:'14,90 €',img:UQ+'WesternCommon/imagesgoods/481610/item/goods_09_481610_3x4.jpg',url:'https://www.uniqlo.com/fr/fr/products/E481610-000/00?colorDisplayCode=09',why:'Téléphone, porte-cartes, AirPods. Petit, technique, presque gratuit.'},
-  {id:'s7',prio:3,name:'Jogging droit large gris',brand:'Uniqlo',price:'34,90 €',img:UQ+'eu/imagesgoods/484854/item/eugoods_03_484854_3x4.jpg?width=600',url:'https://www.uniqlo.com/fr/fr/products/E484854-000/00?colorDisplayCode=03',why:'Pour sortir du duo de jeans : hoodie noir et jogging gris, comme ton inspi.'},
-  {id:'s8',prio:3,name:'Casquette en sergé',brand:'Uniqlo',price:'19,90 €',img:UQ+'WesternCommon/imagesgoods/486194/item/goods_09_486194_3x4.jpg',url:'https://www.uniqlo.com/fr/fr/products/E486194-000/00?colorDisplayCode=09',why:'Noire, sans logo. Finit une tenue tee + jean en une seconde.'},
-  {id:'s9',prio:3,name:'EarPods USB-C',brand:'Apple',price:'19 €',img:'https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/MTJY3?wid=600&hei=600&fmt=jpeg&qlt=90',url:'https://www.apple.com/fr/shop/product/MYQY3ZM/A/earpods-usb-c',why:'Le fil blanc, c\'est un accessoire de style.'},
-  {id:'s10',prio:3,name:'Chaussettes',brand:'Uniqlo',price:'3,90 €',img:UQ+'WesternCommon/imagesgoods/482605/item/goods_00_482605_3x4.jpg',url:'https://www.uniqlo.com/fr/fr/products/E482605-000/00?colorDisplayCode=00',why:'Blanches avec tes sneakers blanches. Prends-en un vrai lot.'}
-];
-const PRIO={1:'D\'abord',2:'Ensuite',3:'Plus tard'};
 const MOODQ=[['IT boy','it boy outfit men'],['Gorpcore','gorpcore outfit men'],['Uniqlo','uniqlo outfit men streetwear'],['NB 740','new balance 740 outfit'],['XT-6','salomon xt-6 outfit men'],['Doudoune noire','black puffer jacket outfit men'],['Baggy jeans','baggy jeans outfit men minimal'],['Flat lay','mens outfit flat lay streetwear']];
 const pinUrl=q=>'https://www.pinterest.com/search/pins/?q='+encodeURIComponent(q);
 
 /* ---------- stockage ---------- */
 const KEY='uniform.v3';
 let S;
-function fresh(){return{items:[],plan:{},history:[],mood:[{id:uid(),type:'add'},{id:uid(),type:'txt',text:'Tee blanc. Jean brut ample. 740 blanches. Rien de plus.',sub:'L\'uniforme'},{id:uid(),type:'txt',text:'Une seule couleur par tenue. Le reste : noir, blanc, gris, denim.',sub:'La règle'}],wish:[],bought:[],weather:null,filter:'all',board:''}}
+function fresh(){return{items:[],plan:{},history:[],mood:[{id:uid(),type:'add'},{id:uid(),type:'txt',text:'Tee blanc. Jean brut ample. 740 blanches. Rien de plus.',sub:'L\'uniforme'},{id:uid(),type:'txt',text:'Une seule couleur par tenue. Le reste : noir, blanc, gris, denim.',sub:'La règle'}],shop:[],weather:null,filter:'all',board:''}}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
   if(!S||!Array.isArray(S.items)){S=fresh();
     try{const old=JSON.parse(localStorage.getItem('uniform.v2'));if(old&&old.items){S.items=old.items.filter(i=>i.photo).map(i=>({id:i.id,name:i.name,brand:i.brand,cat:CATN[i.cat]?i.cat:'other',colorName:i.colorName,tone:i.tone,qty:i.qty||1,cut:i.cut,photo:true}));if(old.mood)S.mood=old.mood.filter(m=>m.type!=='look');S.migrated=S.items.length>0}}catch(e){}}
-  S.plan=S.plan||{};
+  S.plan=S.plan||{};S.shop=S.shop||[];delete S.wish;delete S.bought;
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Stockage plein')}}
 const idb=(()=>{let p;const db=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('uniform',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
@@ -392,15 +383,70 @@ function vCloset(){
 
 /* ---------- shopping ---------- */
 function vShop(){
-  const card=s=>{const wished=S.wish.includes(s.id);
-    return `<div class="box sh"><a class="ph" href="${s.url}" target="_blank" rel="noopener"><img src="${s.img}" alt="${esc(s.name)}" loading="lazy" referrerpolicy="no-referrer"></a><div><h3>${esc(s.name)}</h3><div class="pills"><span class="pill">${esc(s.price)}</span><span class="pill">${esc(s.brand)}</span>${wished?'<span class="pill" style="background:var(--ink);color:#fff">Envie</span>':''}</div><p>${esc(s.why)}</p>
-    <div class="row"><a class="btn sm" href="${s.url}" target="_blank" rel="noopener">Voir</a><button class="btn sm out" data-wish="${s.id}">${wished?'Retirer':'Envie'}</button><button class="btn sm out" data-buy="${s.id}">Acheté</button></div></div></div>`};
-  return `<div class="hd"><div><div class="kicker">IT boy · streetwear · technique</div><h1>Shopping</h1></div>${STAR}</div>
-  <div class="box"><h3 style="font-size:24px;letter-spacing:-.04em;margin:0 0 6px">La revue</h3><p style="margin:0">Ta base est bonne : tees Uniqlo, deux jeans amples, deux paires blanches. Il manque une veste chaude, des hauts à ta taille, et un porte-cartes. À sortir : les t-shirts trop petits et les lunettes grises.</p></div>
-  ${[1,2,3].map(p=>{const l=SHOP.filter(s=>s.prio===p&&!S.bought.includes(s.id));return l.length?`<h2>${PRIO[p]}</h2><div class="stack">${l.map(card).join('')}</div>`:''}).join('')}
-  <p class="kicker" style="margin-top:16px">Photos et prix des sites des marques, relevés le 11 décembre. Les photos s'affichent quand tu es en ligne.</p>`;
+  const L=S.shop,tot=L.reduce((t,s)=>{const n=parseFloat(String(s.price||'').replace(/\s/g,'').replace(/[^\d,.]/g,'').replace(',','.'));return t+(isFinite(n)?n:0)},0);
+  const card=s=>`<div class="box sh">${s.url?`<a class="ph" href="${esc(s.url)}" target="_blank" rel="noopener">`:'<div class="ph">'}${URLS[s.id]?`<img src="${URLS[s.id]}" alt="${esc(s.name)}" loading="lazy">`:`<span class="noph">${esc(s.brand||'Pas de photo')}</span>`}${s.url?'</a>':'</div>'}<div><h3>${esc(s.name||'Sans nom')}</h3><div class="pills">${s.price?`<span class="pill">${esc(s.price)}</span>`:''}${s.brand?`<span class="pill">${esc(s.brand)}</span>`:''}</div>${s.note?`<p>${esc(s.note)}</p>`:''}
+    <div class="row">${s.url?`<a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">Voir</a>`:''}<button class="btn sm out" data-shedit="${s.id}">Modifier</button></div></div></div>`;
+  return `<div class="hd"><div><div class="kicker">${L.length?`${L.length} article${L.length>1?'s':''}${tot?' · '+tot.toFixed(tot%1?2:0).replace('.',',')+' €':''}`:'Ta liste'}</div><h1>Shopping</h1></div><button class="ic" data-act="shopadd" aria-label="Ajouter un article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  ${L.length?`<div class="stack">${L.map(card).join('')}</div>`:`<button class="tile add" data-act="shopadd">Colle le lien d'un article pour l'ajouter à ta liste.</button>`}`;
 }
-
+let P=null,CR=null;
+function shopAdd(){P=null;openSheet(`<h3>Ajouter un article</h3><p>Copie le lien de la page produit dans Safari, puis colle-le ici.</p>
+  <div class="f"><input type="url" id="s-url" placeholder="https://…" autocomplete="off"></div>
+  <div class="row"><button class="btn" data-act="shopfetch">Ajouter</button></div>
+  <div class="row"><button class="btn out sm" data-act="shoppaste">Coller le lien</button><button class="btn out sm" data-act="shopmanual">Sans lien</button></div>`);
+  if(navigator.clipboard&&navigator.clipboard.readText&&!/iPhone|iPad/.test(navigator.userAgent))navigator.clipboard.readText().then(t=>{t=(t||'').trim();if(/^https?:\/\//.test(t)&&$('#s-url')&&!$('#s-url').value)$('#s-url').value=t}).catch(()=>{})}
+const firstUrl=t=>((t||'').match(/https?:\/\/\S+/)||[''])[0];
+async function shopFetch(){const url=firstUrl($('#s-url').value);if(!url){toast('Colle un lien');return}
+  P={id:uid(),url,name:'',brand:'',price:'',note:'',_new:true,blob:null,raw:null,msg:''};
+  openSheet(`<div class="load">${STAR}<h3>Je récupère l'article…</h3><p>${esc(new URL(url).hostname.replace(/^www\./,''))}</p></div>`);
+  try{const r=await fetch('/api/preview?url='+encodeURIComponent(url));const j=await r.json();if(!r.ok)throw new Error(j.error||'');
+    Object.assign(P,{name:j.name||'',brand:j.brand||'',price:j.price||''});
+    if(j.image){try{const ir=await fetch('/api/img?u='+encodeURIComponent(j.image));if(ir.ok){const b=await ir.blob();if(/^image\//.test(b.type))P.raw=b}}catch(e){}}
+    if(!P.raw)P.msg='Pas trouvé la photo. Ajoute une capture d\'écran depuis ta galerie.';
+    else{await cropAuto();}
+  }catch(e){P.msg='Le site n\'a pas voulu donner ses infos. Remplis à la main et ajoute une capture d\'écran.'}
+  if(!P)return;shopEd()}
+async function cropAuto(){const im=await loadImg(P.raw);const W=900,H=1200,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);const k=Math.min(W/im.width,H/im.height);x.drawImage(im,(W-im.width*k)/2,(H-im.height*k)/2,im.width*k,im.height*k);P.blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88))}
+function shopEd(){const prev=P.blob?(P.prev&&P.prevOf===P.blob?P.prev:(P.prev&&URL.revokeObjectURL(P.prev),P.prevOf=P.blob,P.prev=URL.createObjectURL(P.blob))):URLS[P.id];
+  openSheet(`<h3>${P._new?'Nouvel article':'Modifier'}</h3>${P.msg?`<p>${esc(P.msg)}</p>`:''}
+  <div class="shed"><div class="ph">${prev?`<img src="${prev}" alt="">`:'<span class="noph">Pas de photo</span>'}</div>
+  <div class="stack" style="gap:8px">${(P.raw||P.hasRaw||URLS[P.id])?'<button class="btn sm" data-act="crop">Recadrer</button>':''}<button class="btn out sm" data-act="shopphoto">${CAM} ${prev?'Autre photo':'Ajouter une photo'}</button></div></div>
+  <div class="f"><label for="s-name">Nom</label><input type="text" id="s-name" value="${esc(P.name)}" placeholder="Ex : doudoune noire"></div>
+  <div class="row" style="gap:10px;margin:0"><div class="f" style="flex:1"><label for="s-brand">Marque</label><input type="text" id="s-brand" value="${esc(P.brand)}"></div><div class="f" style="flex:1"><label for="s-price">Prix</label><input type="text" id="s-price" value="${esc(P.price)}" placeholder="59 €"></div></div>
+  <div class="f"><label for="s-note">Note</label><input type="text" id="s-note" value="${esc(P.note)}" placeholder="Taille M, en noir…"></div>
+  <div class="f"><label for="s-url2">Lien</label><input type="url" id="s-url2" value="${esc(P.url)}"></div>
+  <div class="row"><button class="btn" data-act="shopsave">${P._new?'Ajouter à ma liste':'Enregistrer'}</button></div>
+  <div class="row"><button class="btn out sm" data-act="shopclose">Annuler</button>${P._new?'':'<button class="btn red sm" data-act="shopdel">Supprimer</button>'}</div>`)}
+function readShop(){if(!$('#s-name'))return;P.name=$('#s-name').value.trim();P.brand=$('#s-brand').value.trim();P.price=$('#s-price').value.trim();P.note=$('#s-note').value.trim();P.url=firstUrl($('#s-url2').value)||''}
+function shopEdit(id){const s=S.shop.find(x=>x.id===id);if(!s)return;P={...s,_new:false,blob:null,raw:null,msg:'',hasRaw:!!URLS[id]};shopEd()}
+async function shopSave(){readShop();if(!P.name&&!P.url){toast('Donne-lui un nom');return}
+  const it={id:P.id,url:P.url,name:P.name,brand:P.brand,price:P.price,note:P.note,at:P.at||Date.now()};
+  if(P.blob)await putImg(P.id,P.blob);if(P.raw)try{await idb.set(P.id+'_raw',P.raw)}catch(e){}
+  const i=S.shop.findIndex(x=>x.id===P.id);if(i<0)S.shop.unshift(it);else S.shop[i]=it;save();shopClose();render();toast(i<0?'Ajouté à ta liste':'Enregistré')}
+function shopClose(){if(P&&P.prev)URL.revokeObjectURL(P.prev);P=null;CR=null;closeSheet()}
+async function shopDel(){await delImg(P.id);S.shop=S.shop.filter(x=>x.id!==P.id);save();shopClose();render();toast('Retiré')}
+async function shopCrop(){readShop();let raw=P.raw;if(!raw){try{raw=await idb.get(P.id+'_raw')}catch(e){}}
+  if(!raw&&URLS[P.id]){try{raw=await (await fetch(URLS[P.id])).blob()}catch(e){}}
+  if(!raw)return;P.raw=raw;const im=await loadImg(raw);
+  openSheet(`<h3>Recadrer</h3><p>Glisse pour déplacer. Pince ou utilise le curseur pour zoomer.</p><div class="crop" id="crop"><canvas id="crc"></canvas></div>
+  <div class="f" style="margin-top:12px"><input type="range" id="crz" min="0.5" max="4" step="0.01" value="1" aria-label="Zoom"></div>
+  <div class="row"><button class="btn" data-act="cropok">Valider</button><button class="btn out" data-act="cropno">Annuler</button></div>`);
+  const box=$('#crop'),cv=$('#crc'),W=box.clientWidth,H=Math.round(W*4/3),dpr=Math.min(3,devicePixelRatio||1);
+  cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
+  CR={im,W,H,dpr,cv,z:1,x:0,y:0,base:Math.max(W/im.width,H/im.height)};
+  const pts=new Map();let last=null;
+  const dist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});last=pts.size===2?{d:dist(),z:CR.z}:null});
+  cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const o=pts.get(e.pointerId);const n={x:e.clientX,y:e.clientY};pts.set(e.pointerId,n);
+    if(pts.size===2&&last){CR.z=Math.min(4,Math.max(.5,last.z*dist()/last.d));$('#crz').value=CR.z}else if(pts.size===1){CR.x+=n.x-o.x;CR.y+=n.y-o.y}cropDraw()});
+  const up=e=>{pts.delete(e.pointerId);last=pts.size===2?{d:dist(),z:CR.z}:null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  $('#crz').addEventListener('input',e=>{CR.z=+e.target.value;cropDraw()});cropDraw()}
+function cropPaint(x,k){const c=CR,iw=c.im.width*c.base*c.z,ih=c.im.height*c.base*c.z;
+  const lx=Math.abs(iw-c.W)/2,ly=Math.abs(ih-c.H)/2;c.x=Math.max(-lx,Math.min(lx,c.x));c.y=Math.max(-ly,Math.min(ly,c.y));
+  x.fillStyle='#fff';x.fillRect(0,0,c.W*k,c.H*k);x.drawImage(c.im,(c.W/2+c.x-iw/2)*k,(c.H/2+c.y-ih/2)*k,iw*k,ih*k)}
+function cropDraw(){const x=CR.cv.getContext('2d');cropPaint(x,CR.dpr)}
+async function cropOk(){const c=document.createElement('canvas');c.width=900;c.height=1200;cropPaint(c.getContext('2d'),900/CR.W);P.blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));CR=null;shopEd()}
+async function shopPhoto(){readShop();const [f]=await pickFile(false);if(!f)return;P.raw=f;P.msg='';await shopCrop()}
 /* ---------- mood ---------- */
 function vMood(){
   return `<div class="hd"><div><div class="kicker">Ton mood</div><h1>Mood</h1></div><button class="ic" data-act="moodadd" aria-label="Ajouter des images"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -539,8 +585,7 @@ document.addEventListener('click',async e=>{
   if(d.cat){readEd();D.it.cat=d.cat;editor();return}
   if(d.qty){readEd();D.it.qty=Math.max(1,(+D.it.qty||1)+(+d.qty));$('#e-qty').textContent=D.it.qty;return}
   if(d.col){readEd();const k=C(d.col);D.it.colorName=k[0];D.it.tone=k[2];editor();return}
-  if(d.wish){S.wish=S.wish.includes(d.wish)?S.wish.filter(x=>x!==d.wish):[...S.wish,d.wish];save();render();return}
-  if(d.buy){S.bought.push(d.buy);save();render();toast('Bien joué : ajoute-la en photo');return}
+  if(d.shedit){shopEdit(d.shedit);return}
   if(d.mood){const m=S.mood.find(x=>x.id===d.mood);openSheet(`${m.type==='img'?`<img src="${URLS[m.id]}" alt="" style="width:100%;display:block;border-radius:16px;margin-bottom:14px">`:''}${m.type==='look'?collage(fromIds(m.slots)):''}${m.type==='txt'?`<h3>${esc(m.text)}</h3>`:''}<div class="row"><button class="btn red" data-delmood="${m.id}">Retirer</button><button class="btn out" data-act="close">Fermer</button></div>`);return}
   if(d.delmood){const m=S.mood.find(x=>x.id===d.delmood);if(m&&m.type==='img')await delImg(m.id);S.mood=S.mood.filter(x=>x.id!==d.delmood);save();closeSheet();render();return}
   const a=d.act;if(!a)return;
@@ -559,6 +604,17 @@ document.addEventListener('click',async e=>{
   else if(a==='closescan')closeScan();
   else if(a==='delitem'){await delImg(D.it.id);S.items=S.items.filter(i=>i.id!==D.it.id);save();closeSheet();render();toast('Supprimé')}
   else if(a==='moodadd'){const fs=await pickFile(true);let n=0;for(const f of fs){try{const {blob}=await prep(f,1400);const id=uid();await putImg(id,blob);S.mood.splice(1,0,{id,type:'img'});n++}catch(err){}}if(n){save();render();toast(n+' image'+(n>1?'s':'')+' ajoutée'+(n>1?'s':''))}}
+  else if(a==='shopadd')shopAdd();
+  else if(a==='shoppaste'){try{const t=await navigator.clipboard.readText();const u=firstUrl(t);if(u){$('#s-url').value=u;shopFetch()}else toast('Pas de lien copié')}catch(e){toast('Appuie longuement dans le champ, puis Coller')}}
+  else if(a==='shopfetch')shopFetch();
+  else if(a==='shopmanual'){P={id:uid(),url:'',name:'',brand:'',price:'',note:'',_new:true,blob:null,raw:null,msg:''};shopEd()}
+  else if(a==='shopsave')shopSave();
+  else if(a==='shopclose')shopClose();
+  else if(a==='shopdel')shopDel();
+  else if(a==='shopphoto')shopPhoto();
+  else if(a==='crop')shopCrop();
+  else if(a==='cropok')cropOk();
+  else if(a==='cropno'){CR=null;shopEd()}
   else if(a==='note'){openSheet(`<h3>Note</h3><div class="f"><textarea id="n-t" placeholder="Ex : plus de gris, moins de logos"></textarea></div><div class="row"><button class="btn" data-act="savenote">Épingler</button></div>`)}
   else if(a==='savenote'){const v=$('#n-t').value.trim();if(v){S.mood.splice(1,0,{id:uid(),type:'txt',text:v});save()}closeSheet();render()}
   else if(a==='board'){openSheet(`<h3>Ton tableau Pinterest</h3><div class="f"><label for="b-u">Lien du tableau, par exemple https://www.pinterest.com/toncompte/streetwear/</label><input type="url" id="b-u" value="${esc(S.board)}" placeholder="https://www.pinterest.com/…"></div><div class="row"><button class="btn" data-act="saveboard">Afficher</button></div>`)}
@@ -575,7 +631,7 @@ document.addEventListener('click',async e=>{
 });
 /* coller avec le clavier (PC) */
 document.addEventListener('paste',async e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(!f)return;e.preventDefault();const keep=D&&D.it&&!D.it._new?D.it:null;await startWith(f,D&&(D.pendingCat||(D.it&&D.it.cat)),keep)});
-$('#veil').addEventListener('click',e=>{if(e.target.id==='veil'){if(R)closeScan();else closeSheet()}});
+$('#veil').addEventListener('click',e=>{if(e.target.id==='veil'){if(R)closeScan();else if(P)shopClose();else closeSheet()}});
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.includes(v)&&v!==view){view=v;render()}});
 let lastH=new Date().getHours();
 const tick=()=>{const h=new Date().getHours();if(h!==lastH&&view==='today'&&!$('#veil').classList.contains('open')){lastH=h;render()}};

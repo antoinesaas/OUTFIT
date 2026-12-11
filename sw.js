@@ -1,4 +1,4 @@
-const V='uniform-v4';
+const V='uniform-v5';
 const IMG='uniform-img-v1';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
@@ -13,6 +13,7 @@ self.addEventListener('fetch',e=>{
     }
     return;
   }
+  if(u.pathname.startsWith('/api/'))return;
   e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(hit=>{
     const net=fetch(e.request).then(res=>{if(res.ok){const cp=res.clone();caches.open(V).then(c=>c.put(e.request,cp))}return res})
       .catch(()=>hit||caches.match('./index.html'));
