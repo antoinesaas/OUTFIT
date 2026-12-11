@@ -1,4 +1,4 @@
-const V='uniform-v7';
+const V='uniform-v8';
 const IMG='uniform-img-v1';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
@@ -14,6 +14,14 @@ self.addEventListener('fetch',e=>{
     return;
   }
   if(u.pathname.startsWith('/api/'))return;
+  /* page et code : réseau d'abord, pour que les mises à jour arrivent tout de suite ; cache si hors ligne */
+  if(e.request.mode==='navigate'||/\.(html|js|webmanifest)$/.test(u.pathname)||u.pathname==='/'){
+    if(!u.pathname.startsWith('/vendor/')){
+      e.respondWith(fetch(e.request).then(res=>{if(res.ok){const cp=res.clone();caches.open(V).then(c=>c.put(e.request,cp))}return res})
+        .catch(()=>caches.match(e.request,{ignoreSearch:true}).then(h=>h||caches.match('./index.html'))));
+      return;
+    }
+  }
   e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(hit=>{
     const net=fetch(e.request).then(res=>{if(res.ok){const cp=res.clone();caches.open(V).then(c=>c.put(e.request,cp))}return res})
       .catch(()=>hit||caches.match('./index.html'));

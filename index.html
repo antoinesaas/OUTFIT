@@ -385,7 +385,7 @@ function vCloset(){
 function vShop(){
   const L=S.shop,tot=L.reduce((t,s)=>{const n=parseFloat(String(s.price||'').replace(/\s/g,'').replace(/[^\d,.]/g,'').replace(',','.'));return t+(isFinite(n)?n:0)},0);
   const card=s=>`<div class="box sh">${s.url?`<a class="ph" href="${esc(s.url)}" target="_blank" rel="noopener">`:'<div class="ph">'}${URLS[s.id]?`<img src="${URLS[s.id]}" alt="${esc(s.name)}" loading="lazy">`:`<span class="noph">${esc(s.brand||'Pas de photo')}</span>`}${s.url?'</a>':'</div>'}<div><h3>${esc(s.name||'Sans nom')}</h3><div class="pills">${s.price?`<span class="pill">${esc(s.price)}</span>`:''}${s.brand?`<span class="pill">${esc(s.brand)}</span>`:''}</div>${s.note?`<p>${esc(s.note)}</p>`:''}
-    <div class="row">${s.url?`<a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">Voir</a>`:''}<button class="btn sm out" data-shedit="${s.id}">Modifier</button></div></div></div>`;
+    <div class="row">${s.url?`<a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">Voir</a>`:''}${URLS[s.id]?`<button class="btn sm out" data-shcrop="${s.id}">Recadrer</button>`:''}<button class="btn sm out" data-shedit="${s.id}">Modifier</button></div></div></div>`;
   return `<div class="hd"><div><div class="kicker">${L.length?`${L.length} article${L.length>1?'s':''}${tot?' · '+tot.toFixed(tot%1?2:0).replace('.',',')+' €':''}`:'Ta liste'}</div><h1>Shopping</h1></div><button class="ic" data-act="shopadd" aria-label="Ajouter un article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button></div>
   ${L.length?`<div class="stack">${L.map(card).join('')}</div>`:`<button class="tile add" data-act="shopadd">Ajoute un article en photo ou avec une capture d'écran.</button>`}`;
 }
@@ -410,7 +410,7 @@ async function cropAuto(){const im=await loadImg(P.raw);const W=900,H=1200,c=doc
 function shopEd(){const prev=P.blob?(P.prev&&P.prevOf===P.blob?P.prev:(P.prev&&URL.revokeObjectURL(P.prev),P.prevOf=P.blob,P.prev=URL.createObjectURL(P.blob))):URLS[P.id];
   openSheet(`<h3>${P._new?'Nouvel article':'Modifier'}</h3>${P.msg?`<p>${esc(P.msg)}</p>`:''}
   <div class="shed"><div class="ph">${prev?`<img src="${prev}" alt="">`:'<span class="noph">Pas de photo</span>'}</div>
-  <div class="stack" style="gap:8px">${(P.raw||P.hasRaw||URLS[P.id])?'<button class="btn sm" data-act="crop">Recadrer</button>':''}<button class="btn out sm" data-act="shopphoto">${CAM} ${prev?'Autre photo':'Ajouter une photo'}</button></div></div>
+  <div class="stack" style="gap:8px">${(P.raw||P.hasRaw||URLS[P.id])?`<button class="btn sm" data-act="crop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2v16h16M2 6h16v16"/></svg> Recadrer</button>`:''}<button class="btn out sm" data-act="shopphoto">${CAM} ${prev?'Autre photo':'Ajouter une photo'}</button></div></div>
   <div class="f"><label for="s-name">Nom</label><input type="text" id="s-name" value="${esc(P.name)}" placeholder="Ex : doudoune noire"></div>
   <div class="row" style="gap:10px;margin:0"><div class="f" style="flex:1"><label for="s-brand">Marque</label><input type="text" id="s-brand" value="${esc(P.brand)}"></div><div class="f" style="flex:1"><label for="s-price">Prix</label><input type="text" id="s-price" value="${esc(P.price)}" placeholder="59 €"></div></div>
   <div class="f"><label for="s-note">Note</label><input type="text" id="s-note" value="${esc(P.note)}" placeholder="Taille M, en noir…"></div>
@@ -582,6 +582,7 @@ document.addEventListener('click',async e=>{
   if(d.qty){readEd();D.it.qty=Math.max(1,(+D.it.qty||1)+(+d.qty));$('#e-qty').textContent=D.it.qty;return}
   if(d.col){readEd();const k=C(d.col);D.it.colorName=k[0];D.it.tone=k[2];editor();return}
   if(d.shedit){shopEdit(d.shedit);return}
+  if(d.shcrop){shopEdit(d.shcrop);await shopCrop();return}
   if(d.mood){const m=S.mood.find(x=>x.id===d.mood);openSheet(`${m.type==='img'?`<img src="${URLS[m.id]}" alt="" style="width:100%;display:block;border-radius:16px;margin-bottom:14px">`:''}${m.type==='look'?collage(fromIds(m.slots)):''}${m.type==='txt'?`<h3>${esc(m.text)}</h3>`:''}<div class="row"><button class="btn red" data-delmood="${m.id}">Retirer</button><button class="btn out" data-act="close">Fermer</button></div>`);return}
   if(d.delmood){const m=S.mood.find(x=>x.id===d.delmood);if(m&&m.type==='img')await delImg(m.id);S.mood=S.mood.filter(x=>x.id!==d.delmood);save();closeSheet();render();return}
   const a=d.act;if(!a)return;
