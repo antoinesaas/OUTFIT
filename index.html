@@ -224,7 +224,7 @@ const COLORS=[['Noir','#151515','noir'],['Blanc','#f6f6f4','blanc'],['Gris','#a3
 const NEUTRAL=new Set(['noir','blanc','gris','beige','denim','marine','metal']);
 const DARK=new Set(['noir','denim','marine','bleu','vert','marron']);
 const C=n=>COLORS.find(x=>x[0]===n)||COLORS[0];
-const VER='v14 · 11 déc.';
+const VER='v15 · 16 déc.';
 const STARP='<path d="M50 0 C53 34 56 44 100 50 C56 56 53 66 50 100 C47 66 44 56 0 50 C44 44 47 34 50 0 Z" fill="currentColor"/>';
 const STAR=`<svg class="star" viewBox="0 0 100 100" aria-hidden="true">${STARP}</svg>`;
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -504,23 +504,43 @@ const freeUrl=()=>{if(D&&D.url&&D.it&&D.url!==URLS[D.it.id])URL.revokeObjectURL(
 function closeSheet(){$('#veil').classList.remove('open');$('#sheet').innerHTML='';freeUrl();D=null}
 function addSheet(cat){
   openSheet(`<h3>Nouvelle pièce</h3>
-  <div class="tip"><b>Le meilleur détourage : celui de ton iPhone</b>Dans Photos, reste appuyé sur ton vêtement jusqu'à ce qu'il se détache, touche « Copier », puis reviens ici et touche « Coller ». Tu peux aussi choisir une image déjà détourée.</div>
-  <div class="row"><button class="btn" data-act="paste">Coller l'image détourée</button></div>
+  <div class="tip"><b>Le plus propre : la photo officielle</b>Écris la pièce (marque, modèle, couleur) ou colle le lien de sa page produit. L'app récupère une photo de catalogue et enlève le fond blanc.</div>
+  <div class="f"><input type="text" id="q" placeholder="Ex : Uniqlo jean large noir, ou un lien" autocomplete="off" enterkeyhint="search"></div>
+  <div class="row"><button class="btn" data-act="qgo">Trouver la photo</button></div>
+  <div class="tip" style="margin-top:14px"><b>Ou ta photo à toi</b>Dans Photos, reste appuyé sur ton vêtement jusqu'à ce qu'il se détache, touche « Copier », puis reviens ici et touche « Coller ».</div>
+  <div class="row"><button class="btn out" data-act="paste">Coller l'image détourée</button></div>
   <div class="row"><button class="btn out" data-act="pickphoto">${CAM} Photo ou galerie</button></div>
   <div class="tip" style="margin-top:14px"><b>Nouveau : scanne une tenue portée</b>Prends-toi en photo en pied, de face, avec un fond simple. L'app découpe le haut, le bas et les chaussures, directement sur ton téléphone. Le rendu est moins net que le détourage iPhone, tu choisis ce que tu gardes.</div>
   <div class="row"><button class="btn out" data-act="scan">Scanner ma tenue</button></div>`);
   D={pendingCat:cat||null};
 }
-async function startWith(blobOrFile,cat,keep){
+async function startWith(blobOrFile,cat,keep,o){o=o||{};
   openSheet(`<h3>Un instant…</h3><div class="prev"><div class="busy">Préparation</div></div>`);
   try{
     const {blob,alpha}=await prep(blobOrFile);
     const base=keep||{id:uid(),name:'',brand:'',cat:cat||(S.filter&&CATN[S.filter]?S.filter:'top'),colorName:'Noir',tone:'noir',qty:1,_new:true};
+    if(o.name&&!base.name)base.name=o.name;if(o.brand&&!base.brand)base.brand=o.brand;
     D={it:base,raw:blob,alpha,auto:false,tol:34,blob,url:URL.createObjectURL(blob),fresh:true};
-    const k=nearest(await avgColor(blob));base.colorName=k[0];base.tone=k[2];
+    if(o.clean&&!alpha){D.auto=true;await recut();if(D.cutFail){D.auto=false;await recut()}}
+    const k=nearest(await avgColor(D.blob));base.colorName=k[0];base.tone=k[2];
     editor();
   }catch(e){D=null;closeSheet();toast('Image illisible')}
 }
+const BRANDS=['Uniqlo','Nike','Adidas','Salomon','New Balance','Napapijri','Ralph Lauren','Jack & Jones','Levi\'s','Calvin Klein','Carhartt','Arc\'teryx','The North Face','Stussy','Zara','H&M','COS','Patagonia','Apple','Casio','G-Shock','Festina','Fox','Bellroy','Asics','Vans','Converse','Dickies','Lacoste','Tommy Hilfiger','Polo Ralph Lauren','Stone Island','Represent','Corteiz','Jordan'];
+function splitQ(t){const b=BRANDS.find(x=>t.toLowerCase().startsWith(x.toLowerCase()+' ')||t.toLowerCase()===x.toLowerCase());if(!b)return{name:t,brand:''};const n=t.slice(b.length).trim();return{name:n?n.charAt(0).toUpperCase()+n.slice(1):t,brand:b}}
+async function qGo(){const t=($('#q')&&$('#q').value||'').trim();const cat=D&&D.pendingCat;if(!t){toast('Écris la pièce ou colle un lien');return}
+  const url=firstUrl(t);
+  if(url){openSheet(`<div class="load">${STAR}<h3>Je récupère la photo…</h3></div>`);
+    try{const r=await fetch('/api/preview?url='+encodeURIComponent(url));const j=await r.json();if(!r.ok||!j.image)throw 0;
+      const ir=await fetch('/api/img?u='+encodeURIComponent(j.image));if(!ir.ok)throw 0;const b=await ir.blob();
+      await startWith(b,cat,null,{name:(j.name||'').replace(/\s*[|–-]\s*[^|–-]*$/,'').slice(0,60),brand:j.brand||'',clean:true})}
+    catch(e){openSheet(`<h3>Pas réussi</h3><p>Ce site ne donne pas sa photo. Essaie en écrivant le nom de la pièce, ou copie l'image depuis la page.</p><div class="row"><button class="btn" data-act="add">Réessayer</button><button class="btn out" data-act="close">Fermer</button></div>`)}
+    return}
+  D={pendingCat:cat,q:t};
+  window.open('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(t+' packshot'),'_blank','noopener');
+  openSheet(`<h3>Choisis la photo</h3><p>Google Images s'est ouvert. Appuie longuement sur une photo propre (fond blanc, pièce bien à plat), touche <b>Copier</b>, puis reviens ici.</p>
+  <div class="row"><button class="btn" data-act="qpaste">Coller la photo</button></div>
+  <div class="row"><button class="btn out sm" data-act="qreopen">Rouvrir la recherche</button><button class="btn out sm" data-act="close">Annuler</button></div>`)}
 async function recut(){freeUrl();let b=D.raw;D.cutFail=false;if(D.auto){const r=await cutout(D.raw,D.tol);if(r)b=r;else D.cutFail=true}D.blob=b;D.url=URL.createObjectURL(b)}
 function editExisting(id){const it=byId(id);D={it:JSON.parse(JSON.stringify(it)),raw:null,alpha:true,blob:null,url:URLS[it.id]||null,fresh:false};editor()}
 function editor(){
@@ -684,6 +704,9 @@ document.addEventListener('click',async e=>{
   else if(a==='pickphoto'||a==='rephoto'){
     const keep=a==='rephoto'?(readEd(),D.it):null;const cat=keep?keep.cat:(D&&D.pendingCat);
     const [f]=await pickFile(false);if(!f)return;if(keep){freeUrl()}await startWith(f,cat,keep)}
+  else if(a==='qgo')qGo();
+  else if(a==='qreopen'){if(D&&D.q)window.open('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(D.q+' packshot'),'_blank','noopener')}
+  else if(a==='qpaste'){const q=D&&D.q||'',cat=D&&D.pendingCat;const b=await readClipboard();if(!b){toast('Rien à coller : copie d\'abord l\'image');return}await startWith(b,cat,null,{...splitQ(q),clean:true})}
   else if(a==='saveitem')saveItem();
   else if(a==='scan')runScan();
   else if(a==='savescan')saveScan();
@@ -717,6 +740,7 @@ document.addEventListener('click',async e=>{
   else if(a==='reset2'){const ks=await idb.keys();for(const k of ks)await idb.del(k);for(const k of Object.keys(URLS)){URL.revokeObjectURL(URLS[k]);delete URLS[k]}localStorage.removeItem(KEY);localStorage.removeItem('uniform.v2');load();save();closeSheet();go('today')}
 });
 /* coller avec le clavier (PC) */
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='q'){e.preventDefault();qGo()}});
 document.addEventListener('paste',async e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(!f)return;e.preventDefault();const keep=D&&D.it&&!D.it._new?D.it:null;await startWith(f,D&&(D.pendingCat||(D.it&&D.it.cat)),keep)});
 $('#veil').addEventListener('click',e=>{if(e.target.id==='veil'){if(R)closeScan();else if(P)shopClose();else closeSheet()}});
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.includes(v)&&v!==view){view=v;render()}});
