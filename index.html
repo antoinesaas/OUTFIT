@@ -50,6 +50,7 @@ h2 small{font-size:14px;letter-spacing:0;font-weight:400;color:var(--mut)}
 .seg{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
 .seg button{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:0 16px;min-height:40px;font-size:15px}
 .seg button.on{background:var(--ink);color:#fff}
+.seg .wx{align-self:center;font-size:13px;color:var(--mut);margin-left:4px}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:0 16px}
 .chips::-webkit-scrollbar{display:none}
 .chips>*{flex:none}
@@ -218,13 +219,13 @@ const addDays=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+
 const UNLOCK_H=18;
 
 /* ---------- référentiels ---------- */
-const CATS=[['top','T-shirt'],['mid','Pull / sweat'],['outer','Veste'],['bottom','Bas'],['shoes','Chaussures'],['watch','Montre'],['head','Casquette / lunettes'],['jewel','Bijou'],['bag','Sac'],['audio','Écouteurs'],['other','Autre']];
+const CATS=[['top','T-shirt'],['mid','Pull / gilet'],['outer','Veste'],['bottom','Bas'],['shoes','Chaussures'],['watch','Montre'],['head','Casquette / lunettes'],['jewel','Bijou'],['bag','Sac'],['audio','Écouteurs'],['other','Autre']];
 const CATN=Object.fromEntries(CATS);
 const COLORS=[['Noir','#151515','noir'],['Blanc','#f6f6f4','blanc'],['Gris','#a3a3a0','gris'],['Beige','#cfbf9f','beige'],['Denim','#2b3953','denim'],['Marine','#1e2841','marine'],['Bleu','#3b5f9f','bleu'],['Vert','#3f5c47','vert'],['Olive','#5c5b3f','vert'],['Argent','#c8cbd0','metal'],['Marron','#6b4a35','marron'],['Rouge','#a3322b','rouge']];
 const NEUTRAL=new Set(['noir','blanc','gris','beige','denim','marine','metal']);
 const DARK=new Set(['noir','denim','marine','bleu','vert','marron']);
 const C=n=>COLORS.find(x=>x[0]===n)||COLORS[0];
-const VER='v15 · 16 déc.';
+const VER='v16 · 16 déc.';
 const STARP='<path d="M50 0 C53 34 56 44 100 50 C56 56 53 66 50 100 C47 66 44 56 0 50 C44 44 47 34 50 0 Z" fill="currentColor"/>';
 const STAR=`<svg class="star" viewBox="0 0 100 100" aria-hidden="true">${STARP}</svg>`;
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -308,18 +309,28 @@ const img=it=>`<img src="${URLS[it.id]}" alt="${esc(it.name)}"${it.cut===false?'
 /* ---------- tenues ---------- */
 function rng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
   return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}}
+function wFor(date){S.wman=S.wman||{};S.wx=S.wx||{};return S.wman[date]||(S.wx[date]&&S.wx[date].w)||defWeather()}
+const wOf=t=>t<13?'froid':t<21?'frais':'chaud';
+async function fetchWx(force){if(!navigator.onLine||!S.geo)return;const now=Date.now();if(!force&&S.wxAt&&now-S.wxAt<3*3600e3)return;
+  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.geo[0]}&longitude=${S.geo[1]}&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`);const j=await r.json();
+    S.wx={};j.daily.time.forEach((d,i)=>{const mx=j.daily.temperature_2m_max[i],mn=j.daily.temperature_2m_min[i],t=(mx*2+mn)/3;S.wx[d]={w:wOf(t),mx:Math.round(mx),mn:Math.round(mn)}});S.wxAt=now;
+    localStorage.setItem(KEY,JSON.stringify(S));if(view==='today'&&!$('#veil').classList.contains('open'))render()}catch(e){}}
+function askGeo(){if(!navigator.geolocation){toast('Localisation indisponible');return}
+  navigator.geolocation.getCurrentPosition(p=>{S.geo=[+p.coords.latitude.toFixed(2),+p.coords.longitude.toFixed(2)];localStorage.setItem(KEY,JSON.stringify(S));fetchWx(true);toast('Météo auto activée')},()=>toast('Localisation refusée : choisis à la main'),{maximumAge:36e5,timeout:12000})}
 function defWeather(){const m=new Date().getMonth()+1;return(m>=11||m<=3)?'froid':(m>=6&&m<=8)?'chaud':'frais'}
 const pool=c=>S.items.filter(i=>i.cat===c&&hasPic(i));
 function outfit(seed){
-  const w=S.weather||defWeather(),r=rng(seed+'|'+w);
+  const w=wFor(seed.split('#')[0]),r=rng(seed+'|'+w);
   const recent=new Set(S.history.slice(-3).flatMap(h=>h.ids));
   const pick=c=>{const p=pool(c);return p.length?p[Math.floor(r()*p.length)]:null};
   let best=null,bs=-1e9;
   for(let k=0;k<70;k++){
     const o={};
-    if(w==='froid'){o.outer=pick('outer');if(r()<.75)o.mid=pick('mid')}
-    else if(w==='frais'){if(r()<.55)o.mid=pick('mid');else o.outer=pick('outer')}
-    o.top=pick('top');o.bottom=pick('bottom');o.shoes=pick('shoes');o.watch=pick('watch');
+    /* chaud : t-shirt seul. frais : pull/gilet OU veste. froid : veste + pull/gilet. Pas de t-shirt visible quand il fait frais ou froid. */
+    if(w==='froid'){o.outer=pick('outer');o.mid=pick('mid')}
+    else if(w==='frais'){if(pool('mid').length&&(r()<.6||!pool('outer').length))o.mid=pick('mid');else o.outer=pick('outer')}
+    if(w==='chaud'||(!o.mid&&!o.outer))o.top=pick('top');
+    o.bottom=pick('bottom');o.shoes=pick('shoes');o.watch=pick('watch');
     if(r()<.55)o.head=pick('head');if(r()<.55)o.jewel=pick('jewel');if(r()<.5)o.bag=pick('bag');if(r()<.45)o.audio=pick('audio');
     const its=Object.values(o).filter(Boolean);const chroma=its.filter(i=>!NEUTRAL.has(i.tone));
     let s=r()*1.2-Math.max(0,chroma.length-1)*2;
@@ -350,8 +361,9 @@ function why(o){const its=Object.values(o).filter(Boolean);if(its.length<2)retur
 let justOpened=null;
 function booster(date,label){return `<button class="booster" data-open="${date}" aria-label="Ouvrir la tenue"><div class="pack"><div class="crimp t"></div><div class="lid"></div><svg viewBox="0 0 100 100" aria-hidden="true">${STARP}</svg><div class="in"><span class="brand">UNIFORM</span><div><div class="big">Ta tenue</div><div class="sub">${esc(label)}</div></div><span class="tap">Touche pour ouvrir</span></div><div class="crimp b"></div></div></button>`}
 function dayBlock(date,label){
-  const p=S.plan[date];
+  let p=S.plan[date];
   if(!p)return booster(date,label);
+  if(p.w!==wFor(date)&&!S.history.some(h=>h.date===date)){p.slots=toIds(outfit(date+'#'+(p.roll||0)));p.w=wFor(date);save()}
   const o=fromIds(p.slots);const worn=S.history.some(h=>h.date===date);
   return `${collage(o,0,justOpened===date)}<p class="why">${why(o)}</p>
   <div class="row"><button class="btn" data-wear="${date}">${worn?'Validée ✓':'Je la porte'}</button></div>
@@ -362,14 +374,14 @@ const fmt=(d,o)=>d.toLocaleDateString('fr-FR',o);
 function countdown(){const n=new Date(),t=new Date();t.setHours(UNLOCK_H,0,0,0);const m=Math.max(0,Math.round((t-n)/60000));return m>=60?`encore ${Math.floor(m/60)} h ${pad(m%60)}`:`encore ${m} min`}
 function vToday(){
   const today=dkey(),tmr=dkey(addDays(1)),h=new Date().getHours();
-  const have=['top','bottom','shoes'].filter(c=>pool(c).length);
-  const w=S.weather||defWeather();
+  const have=[['top','mid','outer'],['bottom'],['shoes']].filter(cs=>cs.some(c=>pool(c).length)).map(cs=>cs[0]);
+  const eve0=h>=UNLOCK_H,md=eve0?tmr:today,w=wFor(md),wx=S.wx&&S.wx[md];
   if(have.length<3)return `<div class="hd"><div><div class="kicker">${S.items.length} pièce${S.items.length>1?'s':''} dans ton dressing</div><h1>Remplis ton dressing</h1></div>${STAR}</div>
-    <div class="empt"><b>Ta première tenue arrive après 3 photos.</b><div class="pills">${['top','bottom','shoes'].map(c=>`<span class="pill" style="${have.includes(c)?'background:var(--ink);color:#fff':''}">${have.includes(c)?'✓ ':''}${CATN[c]}</span>`).join('')}</div>
+    <div class="empt"><b>Ta première tenue arrive après 3 photos.</b><div class="pills">${['top','bottom','shoes'].map(c=>`<span class="pill" style="${have.includes(c)?'background:var(--ink);color:#fff':''}">${have.includes(c)?'✓ ':''}${c==='top'?'Haut':CATN[c]}</span>`).join('')}</div>
     <button class="btn" data-act="add">${CAM} Ajouter une pièce</button></div>
     ${S.migrated?'<p class="why">Tes photos de la version d\'avant ont été gardées.</p>':''}`;
   const eve=h>=UNLOCK_H;
-  const seg=`<div class="seg">${[['froid','Froid'],['frais','Frais'],['chaud','Chaud']].map(([k,l])=>`<button data-w="${k}" class="${w===k?'on':''}">${l}</button>`).join('')}</div>`;
+  const seg=`<div class="seg">${[['froid','Froid'],['frais','Frais'],['chaud','Chaud']].map(([k,l])=>`<button data-w="${k}" data-wd="${md}" class="${w===k?'on':''}">${l}</button>`).join('')}${S.geo?(wx?`<span class="wx">${S.wman&&S.wman[md]?'Choisi à la main':`${wx.mn}° / ${wx.mx}° ${eve0?'demain':'aujourd\'hui'}`}</span>`:''):`<button data-act="geo">Météo auto</button>`}</div>`;
   if(eve)return `<div class="hd"><div><div class="kicker">${esc(fmt(new Date(),{weekday:'long',day:'numeric',month:'long'}))}</div><h1>Prépare demain</h1></div></div>${seg}
     ${dayBlock(tmr,'Demain · '+fmt(addDays(1),{weekday:'long',day:'numeric'}))}
     <h2>Aujourd'hui</h2>${dayBlock(today,'Aujourd\'hui')}`;
@@ -379,7 +391,7 @@ function vToday(){
 }
 async function openPack(btn){
   const date=btn.dataset.open;if(btn.classList.contains('shake'))return;
-  S.plan[date]={slots:toIds(outfit(date+'#0')),roll:0};save();
+  S.plan[date]={slots:toIds(outfit(date+'#0')),roll:0,w:wFor(date)};save();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
     btn.classList.add('shake');try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
     await new Promise(r=>setTimeout(r,520));btn.classList.add('torn');
@@ -599,7 +611,7 @@ async function runScan(){
   }catch(e){openSheet(`<h3>Pas réussi</h3><p>${esc(e&&e.message&&!/fetch|network|load/i.test(e.message)?e.message:'L\'analyse n\'a pas pu se lancer. Vérifie ta connexion pour le premier usage, puis réessaie.')}</p><div class="row"><button class="btn" data-act="scan">Réessayer</button><button class="btn out" data-act="close">Fermer</button></div>`)}
 }
 function review(){
-  const choices={top:[['top','T-shirt'],['mid','Pull / sweat'],['outer','Veste']],bottom:[['bottom','Bas']],shoes:[['shoes','Chaussures']]};
+  const choices={top:[['top','T-shirt'],['mid','Pull / gilet'],['outer','Veste']],bottom:[['bottom','Bas']],shoes:[['shoes','Chaussures']]};
   const n=R.pieces.filter(p=>p.on).length;
   openSheet(`<h3>${R.pieces.length} pièce${R.pieces.length>1?'s':''} trouvée${R.pieces.length>1?'s':''}</h3>
   <div class="stack">${R.pieces.map((p,i)=>`<div class="box" style="${p.on?'':'opacity:.45'}"><div class="sh" style="grid-template-columns:96px minmax(0,1fr)"><div class="ph" style="background:var(--paper);display:grid;place-items:center;aspect-ratio:1"><img src="${p.url}" alt="" style="max-width:90%;max-height:90%;width:auto;height:auto;object-fit:contain"></div>
@@ -675,11 +687,11 @@ document.addEventListener('click',async e=>{
   if(t.id==='fab'){addSheet(null);return}
   const d=t.dataset;
   if(d.open){openPack(t);return}
-  if(d.w){S.weather=d.w;save();render();return}
+  if(d.w){S.wman=S.wman||{};const auto=S.wx&&S.wx[d.wd]&&S.wx[d.wd].w;if(auto===d.w)delete S.wman[d.wd];else S.wman[d.wd]=d.w;save();render();return}
   if(d.f){S.filter=d.f;save();render();return}
   if(d.addcat){addSheet(d.addcat);return}
   if(d.edit){editExisting(d.edit);return}
-  if(d.reroll){const p=S.plan[d.reroll];p.roll=(p.roll||0)+1;p.slots=toIds(outfit(d.reroll+'#'+p.roll));save();justOpened=d.reroll;render();justOpened=null;return}
+  if(d.reroll){const p=S.plan[d.reroll];p.roll=(p.roll||0)+1;p.slots=toIds(outfit(d.reroll+'#'+p.roll));p.w=wFor(d.reroll);save();justOpened=d.reroll;render();justOpened=null;return}
   if(d.wear){const p=S.plan[d.wear];S.history=S.history.filter(h=>h.date!==d.wear);S.history.push({date:d.wear,ids:Object.values(p.slots)});S.history=S.history.slice(-60);save();render();toast('Validé');return}
   if(d.keep){S.mood.splice(1,0,{id:uid(),type:'look',slots:S.plan[d.keep].slots,date:d.keep});save();toast('Épinglé au mood');return}
   if(d.rcat){readReview();const [i,k]=d.rcat.split(':');R.pieces[+i].cat=k;review();return}
@@ -705,6 +717,7 @@ document.addEventListener('click',async e=>{
     const keep=a==='rephoto'?(readEd(),D.it):null;const cat=keep?keep.cat:(D&&D.pendingCat);
     const [f]=await pickFile(false);if(!f)return;if(keep){freeUrl()}await startWith(f,cat,keep)}
   else if(a==='qgo')qGo();
+  else if(a==='geo')askGeo();
   else if(a==='qreopen'){if(D&&D.q)window.open('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(D.q+' packshot'),'_blank','noopener')}
   else if(a==='qpaste'){const q=D&&D.q||'',cat=D&&D.pendingCat;const b=await readClipboard();if(!b){toast('Rien à coller : copie d\'abord l\'image');return}await startWith(b,cat,null,{...splitQ(q),clean:true})}
   else if(a==='saveitem')saveItem();
@@ -748,7 +761,7 @@ let lastH=new Date().getHours();
 const tick=()=>{const h=new Date().getHours();if(h!==lastH&&view==='today'&&!$('#veil').classList.contains('open')){lastH=h;render()}};
 setInterval(tick,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 
-(async()=>{load();save();await loadImgs();render();
+(async()=>{load();save();await loadImgs();render();fetchWx();addEventListener('online',()=>fetchWx());document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchWx()});
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
